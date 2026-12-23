@@ -1,0 +1,21 @@
+{
+  "name": "fixture-app",
+  "version": "1.0.0",
+  "dependencies": {
+    "lodash": "^4.17.15",
+    "minimist": "0.0.8",
+    "@scope/tool": "~1.2.0",
+    "aliased": "npm:real-pkg@^2.0.0",
+    "latest-tag": "latest",
+    "git-dep": "git+https://github.com/example/git-dep.git",
+    "file-dep": "file:../file-dep",
+    "ws": "workspace:*"
+  },
+  "optionalDependencies": {
+    "fsevents": "^2.3.2"
+  },
+  "devDependencies": {
+    "jest": "^29.0.0",
+    "lodash": "^4.17.21"
+  }
+}

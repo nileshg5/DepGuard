@@ -1,0 +1,8 @@
+{
+  "name": "fixture-git-only",
+  "version": "1.0.0",
+  "dependencies": {
+    "git-dep": "git+https://github.com/example/git-dep.git",
+    "file-dep": "file:../file-dep"
+  }
+}

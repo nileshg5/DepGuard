@@ -1,0 +1,83 @@
+{
+  "name": "fixture-app",
+  "version": "1.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {
+      "name": "fixture-app",
+      "version": "1.0.0",
+      "dependencies": {
+        "lodash": "4.17.15",
+        "@scope/tool": "^1.2.0",
+        "aliased": "npm:real-pkg@^2.0.0",
+        "local-lib": "file:../local-lib",
+        "ws-lib": "workspace:*",
+        "from-git": "git+ssh://git@github.com/example/from-git.git"
+      },
+      "devDependencies": {
+        "minimist": "0.0.8"
+      }
+    },
+    "node_modules/lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    },
+    "node_modules/@scope/tool": {
+      "version": "1.2.3",
+      "resolved": "https://registry.npmjs.org/@scope/tool/-/tool-1.2.3.tgz",
+      "dependencies": {
+        "debug": "2.6.9"
+      }
+    },
+    "node_modules/@scope/tool/node_modules/debug": {
+      "version": "2.6.9",
+      "resolved": "https://registry.npmjs.org/debug/-/debug-2.6.9.tgz"
+    },
+    "node_modules/debug": {
+      "version": "4.3.4",
+      "resolved": "https://registry.npmjs.org/debug/-/debug-4.3.4.tgz"
+    },
+    "node_modules/ms": {
+      "version": "2.0.0",
+      "resolved": "https://registry.npmjs.org/ms/-/ms-2.0.0.tgz",
+      "dev": true
+    },
+    "node_modules/aliased": {
+      "name": "real-pkg",
+      "version": "2.1.0",
+      "resolved": "https://registry.npmjs.org/real-pkg/-/real-pkg-2.1.0.tgz"
+    },
+    "node_modules/minimist": {
+      "version": "0.0.8",
+      "resolved": "https://registry.npmjs.org/minimist/-/minimist-0.0.8.tgz",
+      "dev": true
+    },
+    "node_modules/fsevents": {
+      "version": "2.3.3",
+      "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+      "optional": true
+    },
+    "node_modules/devopt": {
+      "version": "1.0.0",
+      "resolved": "https://registry.npmjs.org/devopt/-/devopt-1.0.0.tgz",
+      "devOptional": true
+    },
+    "node_modules/local-lib": {
+      "resolved": "../local-lib",
+      "link": true
+    },
+    "packages/ws-lib": {
+      "name": "ws-lib",
+      "version": "1.0.0"
+    },
+    "node_modules/ws-lib": {
+      "resolved": "packages/ws-lib",
+      "link": true
+    },
+    "node_modules/from-git": {
+      "version": "1.0.0",
+      "resolved": "git+ssh://git@github.com/example/from-git.git#abc123"
+    }
+  }
+}

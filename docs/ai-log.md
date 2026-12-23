@@ -77,10 +77,19 @@ Phase 1 built and tested against mongodb-memory-server: 50 tests pass, lint and 
 ## Phase 2: Upload and parser
 
 **Task**
+Backend only, no vulnerability scanning. Multipart upload under `/api/projects/:projectId/uploads` for `package-lock.json` (v2/v3) and/or `package.json`, 5 MB and two files at most, memory storage only. Pure parsers for lockfiles (exact versions, direct/transitive, dev, optional, aliases, nested paths, duplicates) and package.json (declared range and minimum version, marked approximate). Git, file, URL and workspace entries are skipped with reasons. List, get and delete routes, and deleting a project deletes its uploads. Parser unit tests, upload API tests, `docs/api.md`.
 
 **Prompt used**
+The Phase 2 brief in the project chat, routed through the code0 plan workflow: plan submitted, approved, then built task by task.
 
 **What the AI did**
+
+- Added `multer` and `semver` to `server/package.json` (installed by the user).
+- Wrote pure parsers under `server/src/services/parsers/`: name and version validation with prototype-pollution guards, lockfile v2/v3, package.json, and an index with the 5,000-dependency cap.
+- Added JSON fixtures in `server/tests/fixtures/`, including lodash 4.17.15 and minimist 0.0.8 as data only.
+- Added the Upload model (stores parsed dependencies and skipped entries, no raw files), an upload service scoped by owner and project, and a project-delete cascade.
+- Added multer middleware (memory storage, 5 MB, two files, no text fields), an owned-project check that runs before any file is read, controller and routes, and Multer error mapping (413 `FILE_TOO_LARGE`, 400 `INVALID_UPLOAD`).
+- Wrote 24 parser unit tests and 21 upload API tests; `docs/api.md` upload section with curl.exe examples.
 
 **What I verified**
 
@@ -88,7 +97,13 @@ Phase 1 built and tested against mongodb-memory-server: 50 tests pass, lint and 
 
 **Bugs found**
 
+- `multer` and `semver` were installed at the repository root, not in `server/`; the user installed them in `server/` to fix the declaration.
+- Git had `core.autocrlf=true`, so working files were checked out with CRLF and Prettier rejected 32 files; fixed by setting Prettier's `endOfLine` to `auto`, with the user's approval.
+- Mongoose would have had a naming clash with a dependency field called `path`; renamed to `location`.
+- Several Prettier formatting differences could not be checked without running Prettier; fixed by hand, and `format:check` passes.
+
 **Outcome**
+Phase 2 built and tested against mongodb-memory-server: 95 tests pass, lint and format are clean. Not verified against Atlas or with the manual curl.exe commands. Not committed.
 
 ---
 

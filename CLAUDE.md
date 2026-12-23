@@ -1,0 +1,70 @@
+# DepGuard
+
+DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm dependencies for known vulnerabilities (OSV.dev) and risk signals (very new or rarely downloaded packages, via npm APIs), and tracks fixes.
+
+## Features (planned, by phase)
+
+- JWT login, project CRUD
+- File upload and parsing (lockfile v2/v3; `package.json` alone gives "approximate" results)
+- Scan engine with risk score
+- Triage: open / fixed / ignored (with reason)
+- Scan history and comparison
+- Fix advisor: safe version and `npm install` command
+- AI risk explainer (OpenRouter free model, cached)
+- Report export (Markdown / CSV)
+
+## Phases
+
+0. Setup (current)
+1. Auth and projects
+2. Upload and parser
+3. Scan engine
+4. Triage, history and fix advisor
+5. React UI
+6. AI explainer
+7. Export
+8. Testing, docs and deploy
+
+## Stack
+
+- JavaScript (ES modules), Node 22+
+- Server: Express 5, MongoDB Atlas with Mongoose, helmet, cors, morgan, dotenv
+- Client: React 19, Vite, Tailwind CSS 4
+- Tests: Vitest, Supertest, mongodb-memory-server
+- Lint and format: ESLint (flat config), Prettier
+- Deploy later: Render (server), Vercel (client)
+- Windows / PowerShell for all scripts
+
+## Layout
+
+- `server/src/config` env validation, database connection
+- `server/src/models` Mongoose models
+- `server/src/routes` route definitions
+- `server/src/controllers` request and response handling
+- `server/src/services` business logic
+- `server/src/middleware` notFound, errorHandler, and later auth
+- `server/src/validators` input validation
+- `server/src/utils` shared helpers
+- `server/src/app.js` Express app factory (`createApp`), used by tests
+- `server/src/server.js` loads env, connects DB, listens
+- `server/tests` Vitest tests
+- `client/src` React app
+- `docs/ai-log.md` per-phase log of AI work and manual verification
+
+## Conventions
+
+- Request flow: routes -> controllers -> services -> models. Controllers do not touch Mongoose directly.
+- Errors: throw or pass to `next(err)`; the central handler returns `{ "error": { "code", "message" } }`.
+- Env: every required variable is listed in `loadEnv` in `server/src/config/env.js`; the server refuses to start if one is missing. Secrets go in `server/.env` (git-ignored); only placeholders go in `.env.example` files.
+- Tests import `createApp` from `server/src/app.js` and do not need a real database.
+- Comments only where the reason is not obvious. Prettier decides formatting.
+
+## Commands
+
+- `npm run dev` runs the server and client together (from the repository root)
+- `npm test` runs the server test suite
+- `npm run lint`, `npm run format`, `npm run format:check`
+
+## Progress
+
+- Phase 0: skeleton in place. Health endpoint and test pass; client builds. Not yet committed. Not yet verified against a real MongoDB Atlas database (needs `MONGODB_URI` in `server/.env`) or in a browser.

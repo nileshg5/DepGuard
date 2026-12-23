@@ -68,3 +68,4 @@ DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm
 ## Progress
 
 - Phase 0: skeleton in place. Health endpoint and test pass; client builds. Not yet committed. Not yet verified against a real MongoDB Atlas database (needs `MONGODB_URI` in `server/.env`) or in a browser.
+- Phase 1: auth (register, login, me) and owner-scoped project CRUD implemented, with rate limits and zod validation. 50 server tests pass against mongodb-memory-server. Not yet verified against Atlas. API reference in `docs/api.md`. Not committed.

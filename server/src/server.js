@@ -12,7 +12,11 @@ try {
   process.exit(1);
 }
 
-const app = createApp({ clientUrl: env.clientUrl });
+const app = createApp({
+  clientUrl: env.clientUrl,
+  jwtSecret: env.jwtSecret,
+  jwtExpiresIn: env.jwtExpiresIn,
+});
 
 app.listen(env.port, () => {
   console.log(`DepGuard server listening on port ${env.port}`);

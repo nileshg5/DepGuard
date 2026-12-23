@@ -42,10 +42,20 @@ Skeleton built and verified locally except for the items above. Not committed.
 ## Phase 1: Auth and projects
 
 **Task**
+Backend only: User model and register, login and me endpoints (bcrypt with a 72-byte password limit, JWT Bearer with expiry, same error for unknown email and wrong password, rate limits). Project model and owner-scoped CRUD under `/api/projects`, returning 404 for other users' projects. Zod validation on body, params and query. Central error mapping with 409 for duplicates. Vitest, Supertest and mongodb-memory-server tests. `docs/api.md`.
 
 **Prompt used**
+The Phase 1 brief in the project chat, routed through the code0 plan workflow: plan submitted, approved, then built task by task.
 
 **What the AI did**
+
+- Added `JWT_SECRET` (minimum 32 characters) and `JWT_EXPIRES_IN` to env validation and `server/.env.example`, with placeholders only.
+- Added `AppError` and mapped duplicate keys to 409, cast errors to 400 and zod errors to 400 `VALIDATION_ERROR`, keeping the same error shape.
+- Added Mongoose models for User (`passwordHash` not selected by default) and Project (compound unique index on owner and name).
+- Added strict zod schemas for body, params and query, and a `validate` middleware.
+- Added auth service (bcrypt cost 12; login compares against a dummy hash for unknown emails), token service (HS256 pinned), `requireAuth` middleware, and register and login rate limiters.
+- Added project service (every query filtered by owner), controller and routes.
+- Wrote 50 tests across auth, projects and health, and `docs/api.md`.
 
 **What I verified**
 
@@ -53,7 +63,14 @@ Skeleton built and verified locally except for the items above. Not committed.
 
 **Bugs found**
 
+- `express-rate-limit`'s default export is deprecated; switched to the named export.
+- Mongoose warned that `new: true` is deprecated for `findOneAndUpdate`; switched to `returnDocument: 'after'`.
+- A projects test table referenced a variable before it was set, which failed the suite at collection time; replaced with a literal id.
+- Prettier could not be run under the allowed commands, so formatting was fixed by hand; `format:check` passes.
+- The `.env.example` in the Phase 0 commit contained what looks like a real Atlas URI with a password. Replaced in the working tree; the commit itself still has it and needs the password rotated.
+
 **Outcome**
+Phase 1 built and tested against mongodb-memory-server: 50 tests pass, lint and format are clean. Not verified against Atlas or by hand. Not committed.
 
 ---
 

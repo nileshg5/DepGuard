@@ -2,7 +2,8 @@ import dotenv from 'dotenv';
 
 dotenv.config({ quiet: true });
 
-const REQUIRED = ['PORT', 'CLIENT_URL', 'MONGODB_URI'];
+const REQUIRED = ['PORT', 'CLIENT_URL', 'MONGODB_URI', 'JWT_SECRET', 'JWT_EXPIRES_IN'];
+const JWT_SECRET_MIN_LENGTH = 32;
 
 export function loadEnv(source = process.env) {
   const missing = REQUIRED.filter((name) => !source[name]);
@@ -15,9 +16,15 @@ export function loadEnv(source = process.env) {
     throw new Error('PORT must be a positive integer');
   }
 
+  if (source.JWT_SECRET.length < JWT_SECRET_MIN_LENGTH) {
+    throw new Error(`JWT_SECRET must be at least ${JWT_SECRET_MIN_LENGTH} characters`);
+  }
+
   return {
     port,
     clientUrl: source.CLIENT_URL,
     mongodbUri: source.MONGODB_URI,
+    jwtSecret: source.JWT_SECRET,
+    jwtExpiresIn: source.JWT_EXPIRES_IN,
   };
 }

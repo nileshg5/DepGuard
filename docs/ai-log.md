@@ -188,17 +188,66 @@ Built and tested with mongodb-memory-server: 320 server tests pass, lint and for
 
 **Task**
 
+Client only; the server is not changed. Screens for register, sign in, sign out, protected routes and expired sessions; projects list with create, edit and delete; project page with upload, upload list, scan and scan history with a risk trend; scan page with risk score, severity counts, coverage, findings table with filters and pagination, finding details with advisory links, triage (single and bulk), fix advice with copy buttons; compare of two scans. Partial and failed scans never read as clear. Malicious packages stand out and are advised for removal. Tests for the auth flow, upload, partial-scan warning and triage.
+
 **Prompt used**
+
+The Phase 5 brief in the project chat (screens, trust rules, UX and quality lists), routed through the code0 plan workflow: plan submitted, approved, then built task by task. The plan was checked against `docs/api.md`: every screen maps to an existing endpoint, so no backend change was needed.
 
 **What the AI did**
 
-**What I verified**
+- Tooling: React Router, Vitest with jsdom and Testing Library, one API client module (`src/api/client.js`) and one function per endpoint (`src/api/endpoints.js`). The token is kept in localStorage. Logout is client-only, because the API has no logout endpoint; a token stays valid until it expires.
+- Auth: a stored token is checked with `GET /api/auth/me` at start-up. A 401 during use ends the session and sends the user to sign in with a message. A network failure keeps the token and says the server could not be reached.
+- Projects: list with pagination, create, inline edit, and delete with a confirmation dialog. A duplicate name (409) is shown next to the form.
+- Upload: drag and drop or the picker, for `package.json` and `package-lock.json` only. The name, size (5 MB) and duplicates are checked before sending. Server messages for 413 and 429 use plain wording.
+- Scan: a button turns into an indeterminate bar while the synchronous request runs, with no percentage. A 429 says the scan limit has been reached. Scan history is a table with an inline SVG trend; the table carries the same numbers.
+- Scan page: a warning for partial and failed scans, listing what was not checked; a failed scan shows no findings and says that no result shows a package is safe. Approximate uploads carry a note. Severity is written out, not shown by colour alone.
+- Findings: filters for severity, type and status, sent to the server, with pagination. Details show advisory and reference links only when they are http or https (opened with `rel="noopener noreferrer"`). Malicious packages say to remove them, with no safe version offered.
+- Triage: single change in the details, and bulk change for up to 100 selected findings. A reason is required, and only sent, when a finding is ignored.
+- Fix advice: copy buttons for install and override commands. The disclaimer is always shown. Packages with no safe version or with unread advisories show the reason and no version.
+- Compare: base and head chosen from the project's scans, kept in the URL. The five categories are shown with not-checked first, and a truncated list says how many are not shown.
+- Motion: a skeleton hands off to the content; the pill glides between choices; all motion is turned off under `prefers-reduced-motion`.
 
-- [ ]
+**Manual click-through checklist**
+
+Run `npm run dev` from the repository root with `MONGODB_URI` in `server/.env` and `VITE_API_BASE_URL` in `client/.env`.
+
+- [ ] Register a new account; the projects list opens.
+- [ ] Register again with the same email; the 409 message shows beside the form.
+- [ ] Sign out; visiting `/projects` sends you to sign in.
+- [ ] Sign in with a wrong password; the server message shows and nothing is stored.
+- [ ] Create a project; then edit its name and description; then try to rename it to an existing name (409).
+- [ ] Delete a project; cancel first to check nothing is deleted, then confirm.
+- [ ] Open a project; drop a `.txt` file on the drop area; it is refused before any request.
+- [ ] Upload a `package-lock.json`; the upload list shows it without the Approximate badge.
+- [ ] Upload only a `package.json`; the Approximate badge and note appear.
+- [ ] Scan an upload; the bar shows "Scanning...", then the finished scan link opens the scan page.
+- [ ] On the scan page, check the warning for a partial scan (if you have one) lists what was not checked, and that no page says a partial or failed scan is clear.
+- [ ] Filter findings by severity, type and status; check pagination.
+- [ ] Open a finding; the advisory links open in a new tab; a `javascript:` link is not clickable.
+- [ ] Ignore a finding without a reason; the form refuses it. Add a reason and save; the status shows Ignored.
+- [ ] Select several findings, apply a bulk change, and check the count message.
+- [ ] Copy an install command; the Copied message appears. Deny the clipboard (or use a browser that blocks it) and check the message says to copy by hand.
+- [ ] Compare two scans; check the categories, with not-checked first, and the risk change.
+- [ ] Check the page with keyboard only: tab through the forms, use arrow keys on the pill choices, and close the confirmation dialog with Escape.
+- [ ] Turn on reduced motion in the operating system; the pills and bars should not animate.
+- [ ] Resize to a phone width; tables scroll sideways and nothing overlaps.
+- [ ] Stop the server while signed in and perform an action; the network message shows and the session is kept.
+
+**What I verified**
 
 **Bugs found**
 
+- React Router 8 and jsdom 31 need Node 22.22 or later, and this machine has 22.17. Pinned React Router 7 and jsdom 29, which work on 22.17.
+- The primary button defaulted to `type="button"`, so forms never submitted. Found by a test; the default is now `submit`.
+- The confirmation dialog moved focus back to Cancel on every re-render. Its handlers are now held in refs.
+- Action buttons on the project list had an accessible name that did not match what tests and screen readers expect; they now have explicit labels.
+- The upload panel showed the raw server message for 413 and 429; it now uses the same wording as the rest of the app.
+- Saving a triage change cleared its own "Saved." message, because the reset ran on every change to the finding. The reset now keys on the finding id only.
+
 **Outcome**
+
+Client: 14 test files, 100 tests pass (Vitest, Testing Library). Server: 332 tests pass. `npm run format:check`, `npm run lint` and `npm --prefix client run build` are clean. Not checked in a real browser, against MongoDB Atlas, or against live OSV.dev and npm. Known gaps: an unknown route redirects to the projects list instead of a 404 page; the scan page's filters and the upload page number are not kept in the URL; selected findings are cleared when filters change; the triage history is not shown. Not committed.
 
 ---
 

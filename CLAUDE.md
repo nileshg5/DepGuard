@@ -50,7 +50,13 @@ DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm
 - `server/src/app.js` Express app factory (`createApp`), used by tests
 - `server/src/server.js` loads env, connects DB, listens
 - `server/tests` Vitest tests
-- `client/src` React app
+- `client/src/api` one API client module (`client.js`: requests, errors, 401 handler) and one function per endpoint (`endpoints.js`)
+- `client/src/auth` token storage, auth context, route guard, where to go after sign-in
+- `client/src/components` `ui` shared controls, `scan` scan and finding views, `project` and `upload` views, `AppLayout`
+- `client/src/hooks` `useAsyncData`
+- `client/src/lib` error wording, safe links, clipboard, upload and triage rules, gap reasons
+- `client/src/pages` routes: login, register, projects, project, scan, compare
+- `client/src/test` Vitest setup and mock API helpers
 - `docs/ai-log.md` per-phase log of AI work and manual verification
 
 ## Conventions
@@ -74,3 +80,4 @@ DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm
 - Phase 2: multipart upload of `package-lock.json` (v2/v3) and/or `package.json`, stored as parsed dependency lists (no raw files). Pure parsers in `server/src/services/parsers`. 95 server tests pass. Not yet verified against Atlas; manual curl.exe checks not yet run. Not committed. No vulnerability scanning yet (Phase 3).
 - Phase 3: scan engine. POST `/api/projects/:projectId/uploads/:uploadId/scans` checks each dependency against OSV.dev (batch query plus detail fetch), and direct dependencies against the npm registry and downloads API (new release, low downloads, deprecated, unknown package). Scans and findings are stored with stable fingerprints; each scan has a documented risk score and a `completed`, `partial` or `failed` status that lists what was not checked. External HTTP is mocked in all tests. Deleting an upload deletes its scans and findings. Not yet verified against live OSV.dev or npm (use `scripts/manual-scan.ps1`). Not committed.
 - Phase 4: triage (open, fixed, ignored) per project and fingerprint, with reopened and escalated flags, single and bulk routes; scan history with risk trend; compare of two scans (new, resolved, not checked, severity changed, unchanged); fix advisor (lowest safe version, npm install for direct, overrides marked for testing for transitive, malicious advised for removal); scans stuck in `running` for over 60 minutes marked failed. Backend only. 320 server tests pass. Not verified against live OSV.dev, npm or Atlas, and the manual script has not been run. Not committed. API in `docs/api.md`.
+- Phase 5: React UI (client only, no server changes). Routes: login, register, projects, project (upload, uploads, scan, history with risk trend), scan (risk, coverage warning, findings with filters, details, triage single and bulk, fix advice), compare. Partial and failed scans never read as clear. Token in localStorage; logout is client-only. 100 client tests and 332 server tests pass; lint, format and client build clean. Not verified in a real browser, against Atlas, or against live OSV.dev and npm. Manual checklist in `docs/ai-log.md`. Not committed.

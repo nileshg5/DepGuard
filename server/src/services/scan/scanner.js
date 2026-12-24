@@ -298,6 +298,7 @@ export async function runScan({ upload, projectId, ownerId, options = {} }) {
           severitySource: f.severitySource ?? null,
           malicious: f.malicious,
           fixedVersions: f.fixedVersions,
+          affectedRanges: f.affectedRanges ?? null,
           references: f.references,
           detail: f.detail ?? null,
           score: f.score,
@@ -308,7 +309,14 @@ export async function runScan({ upload, projectId, ownerId, options = {} }) {
 
     return await Scan.findByIdAndUpdate(
       scan._id,
-      { status, riskScore, counts, coverage, finishedAt: new Date() },
+      {
+        status,
+        riskScore,
+        counts,
+        coverage,
+        packageNames: [...new Set(pairs.map((pair) => pair.name))],
+        finishedAt: new Date(),
+      },
       { returnDocument: 'after' },
     );
   } catch (err) {

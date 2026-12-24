@@ -150,9 +150,21 @@ Phase 3 built and tested with all external HTTP mocked: 225 server tests pass, l
 
 **Task**
 
+Backend only. Per-finding triage (open, fixed, ignored) stored by project and fingerprint, with reopened and escalated flags; scan history with risk trend; compare of two scans; fix advisor; scans stuck in `running` marked failed. Tests for every rule, including cross-user access.
+
 **Prompt used**
 
+The Phase 4 brief in the project chat, routed through the code0 plan workflow: plan submitted, approved, then built task by task.
+
 **What the AI did**
+
+- Storage: triage model, affected ranges stored on each finding, and the list of packages each scan checked. Affected ranges are the OSV SEMVER intervals, or `null` when they cannot be read.
+- Stale scans: a `running` scan older than 10 minutes is marked `failed` and its findings removed, at startup and before scan reads.
+- Triage: single and bulk updates, history capped at 20 entries, effective status (open, fixed, ignored) with `reopened` and `escalated` flags. Bulk updates are all or nothing.
+- History: the latest scans oldest first with the risk change from the scan before. No change is shown when either scan failed.
+- Compare: findings sorted into new, resolved, not checked, severity changed and unchanged. A finding is only "resolved" when the head scan really checked that package for that source.
+- Fix advisor: the lowest fix that no advisory's affected range covers, same major preferred. Direct dependencies get `npm install`. Transitive ones get an override marked `needsTesting`, with the parent taken from the nested install path. Malicious packages are advised for removal unless the advisory states a safe fix.
+- Docs: `docs/api.md` sections for triage, history, compare and fix advice. `scripts/manual-scan.ps1` extended to mark a finding ignored, rescan, compare and print fix advice. The script has not been run.
 
 **What I verified**
 
@@ -160,7 +172,12 @@ Phase 3 built and tested with all external HTTP mocked: 225 server tests pass, l
 
 **Bugs found**
 
+- Triage survived project deletion as orphan records. Found while writing the docs, which said project deletion removes triage. Fixed, with a test in `triage.lifecycle.test.js`.
+- A fix advisor draft treated a fixed version as safe when an advisory's ranges were missing, which would have suggested versions that could still be affected. Found in review. Missing ranges now mean no suggestion, and for a malicious package they mean removal.
+
 **Outcome**
+
+Built and tested with mongodb-memory-server: 320 server tests pass, lint and format are clean. Not verified against live OSV.dev, npm or Atlas. The manual script has not been run. Not committed.
 
 ---
 

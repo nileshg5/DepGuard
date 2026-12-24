@@ -8,6 +8,16 @@ const referenceSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// One interval of installed versions the advisory affects. end null means open-ended.
+const affectedRangeSchema = new mongoose.Schema(
+  {
+    introduced: { type: String, required: true },
+    end: { type: String, default: null },
+    endInclusive: { type: Boolean, default: false },
+  },
+  { _id: false },
+);
+
 const findingSchema = new mongoose.Schema(
   {
     scan: { type: mongoose.Schema.Types.ObjectId, ref: 'Scan', required: true },
@@ -41,6 +51,8 @@ const findingSchema = new mongoose.Schema(
     },
     malicious: { type: Boolean, default: false },
     fixedVersions: { type: [String], default: [] },
+    // null means the advisory's ranges could not be evaluated for this package (for example, only exact versions were given).
+    affectedRanges: { type: [affectedRangeSchema], default: null },
     references: { type: [referenceSchema], default: [] },
     detail: { type: String, default: null },
     score: { type: Number, required: true },

@@ -85,3 +85,42 @@ $findings.items |
 
 Write-Host "Total findings: $($findings.total)"
 Write-Host "Full scan: $BaseUrl/api/projects/$projectId/scans/$scanId"
+
+Write-Host ''
+Write-Host '5. Marking the first vulnerability ignored, then rescanning'
+$vuln = $findings.items | Where-Object { $_.kind -eq 'vulnerability' } | Select-Object -First 1
+if (-not $vuln) {
+    Write-Host '   No vulnerability found; skipping triage, compare and fix advice.'
+    return
+}
+$ignoreBody = @{ status = 'ignored'; reason = 'Manual test: accepted for this run' } | ConvertTo-Json
+$ignored = Invoke-RestMethod -Method Patch `
+    -Uri "$BaseUrl/api/projects/$projectId/scans/$scanId/findings/$($vuln.id)" `
+    -Headers $auth -ContentType 'application/json' -Body $ignoreBody
+Write-Host "   $($vuln.packageName) $($vuln.osvId) is now $($ignored.finding.status)"
+
+$rescan = Invoke-RestMethod -Method Post `
+    -Uri "$BaseUrl/api/projects/$projectId/uploads/$uploadId/scans" -Headers $auth
+$rescanId = $rescan.scan.id
+Write-Host "   rescan ${rescanId}: $($rescan.scan.status), risk $($rescan.scan.riskScore)"
+
+$ignoredAfter = Invoke-RestMethod -Method Get `
+    -Uri "$BaseUrl/api/projects/$projectId/scans/$rescanId/findings?status=ignored" -Headers $auth
+Write-Host "   ignored findings in the rescan: $($ignoredAfter.total)"
+
+Write-Host ''
+Write-Host '=== Compare (first scan -> rescan) ==='
+$compare = Invoke-RestMethod -Method Get `
+    -Uri "$BaseUrl/api/projects/$projectId/compare?base=$scanId&head=$rescanId" -Headers $auth
+foreach ($name in 'new', 'resolved', 'notChecked', 'severityChanged', 'unchanged') {
+    Write-Host ("{0,-16} {1}" -f $name, $compare.categories.$name.count)
+}
+
+Write-Host ''
+Write-Host '=== Fix advice (first scan) ==='
+$advice = Invoke-RestMethod -Method Get `
+    -Uri "$BaseUrl/api/projects/$projectId/scans/$scanId/fix-advice" -Headers $auth
+$advice.items |
+    Select-Object packageName, action, suggestedVersion, majorChange, command, reason |
+    Format-Table -AutoSize
+Write-Host $advice.disclaimer

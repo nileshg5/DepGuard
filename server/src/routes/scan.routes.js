@@ -1,12 +1,16 @@
 import { Router } from 'express';
 import * as scanController from '../controllers/scan.controller.js';
+import * as fixController from '../controllers/fix.controller.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { requireOwnedProject } from '../middleware/ownedProject.js';
 import { createScanLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 import { uploadParamsSchema } from '../validators/upload.validators.js';
 import {
+  bulkTriageBodySchema,
+  findingParamsSchema,
   findingsQuerySchema,
+  findingTriageBodySchema,
   scanListParamsSchema,
   scanParamsSchema,
 } from '../validators/scan.validators.js';
@@ -50,6 +54,34 @@ export function createProjectScanRouter({ jwtSecret }) {
     validate({ params: scanParamsSchema, query: findingsQuerySchema }),
     requireOwnedProject,
     scanController.listFindings,
+  );
+  router.patch(
+    '/:scanId/findings/:findingId',
+    validate({ params: findingParamsSchema, body: findingTriageBodySchema }),
+    requireOwnedProject,
+    scanController.setFindingTriage,
+  );
+
+  router.get(
+    '/:scanId/fix-advice',
+    validate({ params: scanParamsSchema }),
+    requireOwnedProject,
+    fixController.getFixAdvice,
+  );
+
+  return router;
+}
+
+// POST /api/projects/:projectId/findings/triage
+export function createFindingTriageRouter({ jwtSecret }) {
+  const router = Router({ mergeParams: true });
+  router.use(createRequireAuth({ jwtSecret }));
+
+  router.post(
+    '/triage',
+    validate({ params: scanListParamsSchema, body: bulkTriageBodySchema }),
+    requireOwnedProject,
+    scanController.setFindingsTriage,
   );
 
   return router;

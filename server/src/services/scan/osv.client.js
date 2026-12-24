@@ -158,6 +158,60 @@ function fixedVersionsFor(affected) {
   return [...found].sort(semver.compare);
 }
 
+const EVENT_KINDS = ['introduced', 'fixed', 'last_affected'];
+
+// Walks one range's events (sorted by version) into intervals of affected versions.
+function intervalsFromEvents(events) {
+  const intervals = [];
+  let start = null;
+  for (const event of events) {
+    if (event.kind === 'introduced') {
+      if (start === null) start = event.version;
+    } else if (event.kind === 'fixed') {
+      if (start !== null)
+        intervals.push({ introduced: start, end: event.version, endInclusive: false });
+      start = null;
+    } else if (event.kind === 'last_affected') {
+      if (start !== null)
+        intervals.push({ introduced: start, end: event.version, endInclusive: true });
+      start = null;
+    }
+  }
+  if (start !== null) intervals.push({ introduced: start, end: null, endInclusive: false });
+  return intervals;
+}
+
+// Affected version intervals for one package, or null when they cannot be evaluated with certainty.
+// null means: a range has a non-semver version, or no semver range exists for the package.
+export function affectedRangesFor(affected) {
+  const intervals = [];
+  let unreadable = false;
+  for (const entry of affected) {
+    for (const range of entry.ranges ?? []) {
+      if (!['SEMVER', 'ECOSYSTEM'].includes(range?.type)) continue;
+      const events = [];
+      for (const event of range.events ?? []) {
+        const kind = EVENT_KINDS.find((k) => typeof event?.[k] === 'string');
+        if (!kind) continue;
+        const version = event[kind] === '0' ? '0.0.0' : event[kind];
+        if (!semver.valid(version)) {
+          unreadable = true;
+          continue;
+        }
+        events.push({ kind, version });
+      }
+      events.sort(
+        (a, b) =>
+          semver.compare(a.version, b.version) ||
+          Number(a.kind !== 'introduced') - Number(b.kind !== 'introduced'),
+      );
+      intervals.push(...intervalsFromEvents(events));
+    }
+  }
+  if (unreadable || intervals.length === 0) return null;
+  return intervals;
+}
+
 function databaseLabelFor(record, affected) {
   for (const entry of affected) {
     const label = entry.database_specific?.severity ?? entry.ecosystem_specific?.severity;
@@ -203,6 +257,7 @@ export function normalizeVulnerability(record, { name }) {
     severitySource,
     malicious,
     fixedVersions: fixedVersionsFor(affected),
+    affectedRanges: affectedRangesFor(affected),
     references,
     modified: typeof record.modified === 'string' ? record.modified : null,
   };

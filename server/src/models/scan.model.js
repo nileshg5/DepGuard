@@ -49,6 +49,8 @@ const scanSchema = new mongoose.Schema(
       required: true,
     },
     riskScore: { type: Number, default: 0 },
+    // Unique package names the scan checked. Empty for scans made before Phase 4: they are treated as unknown.
+    packageNames: { type: [String], default: [] },
     approximate: { type: Boolean, required: true },
     counts: { type: countsSchema, default: () => ({}) },
     coverage: { type: [coverageSchema], default: [] },

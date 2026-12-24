@@ -42,7 +42,8 @@ DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm
 - `server/src/routes` route definitions
 - `server/src/controllers` request and response handling
 - `server/src/services` business logic
-- `server/src/services/scan` scan engine: OSV.dev and npm clients, HTTP wrapper, CVSS severity, risk score, scanner
+- `server/src/services/scan` scan engine: OSV.dev and npm clients, HTTP wrapper, CVSS severity, risk score, scanner, stale-scan cleanup, history, compare, fix advisor
+- `server/src/services/triage` triage decisions and the effective finding status
 - `server/src/middleware` notFound, errorHandler, and later auth
 - `server/src/validators` input validation
 - `server/src/utils` shared helpers
@@ -72,3 +73,4 @@ DepGuard lets a developer upload `package.json` / `package-lock.json`, scans npm
 - Phase 1: auth (register, login, me) and owner-scoped project CRUD implemented, with rate limits and zod validation. 50 server tests pass against mongodb-memory-server. Not yet verified against Atlas. API reference in `docs/api.md`. Not committed.
 - Phase 2: multipart upload of `package-lock.json` (v2/v3) and/or `package.json`, stored as parsed dependency lists (no raw files). Pure parsers in `server/src/services/parsers`. 95 server tests pass. Not yet verified against Atlas; manual curl.exe checks not yet run. Not committed. No vulnerability scanning yet (Phase 3).
 - Phase 3: scan engine. POST `/api/projects/:projectId/uploads/:uploadId/scans` checks each dependency against OSV.dev (batch query plus detail fetch), and direct dependencies against the npm registry and downloads API (new release, low downloads, deprecated, unknown package). Scans and findings are stored with stable fingerprints; each scan has a documented risk score and a `completed`, `partial` or `failed` status that lists what was not checked. External HTTP is mocked in all tests. Deleting an upload deletes its scans and findings. Not yet verified against live OSV.dev or npm (use `scripts/manual-scan.ps1`). Not committed.
+- Phase 4: triage (open, fixed, ignored) per project and fingerprint, with reopened and escalated flags, single and bulk routes; scan history with risk trend; compare of two scans (new, resolved, not checked, severity changed, unchanged); fix advisor (lowest safe version, npm install for direct, overrides marked for testing for transitive, malicious advised for removal); scans stuck in `running` for over 10 minutes marked failed. Backend only. 320 server tests pass. Not verified against live OSV.dev, npm or Atlas, and the manual script has not been run. Not committed. API in `docs/api.md`.

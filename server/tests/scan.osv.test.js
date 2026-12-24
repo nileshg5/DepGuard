@@ -210,6 +210,7 @@ describe('normalizeVulnerability', () => {
       severitySource: 'cvss3',
       malicious: false,
       fixedVersions: ['4.17.21'],
+      affectedRanges: [{ introduced: '0.0.0', end: '4.17.21', endInclusive: false }],
       references: [{ type: 'ADVISORY', url: 'https://example.test/adv' }],
       modified: '2024-01-01T00:00:00Z',
     });

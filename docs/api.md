@@ -388,6 +388,7 @@ Query:
 - `page` (default 1), `limit` (default 20, max 100).
 - `severity`: `critical`, `high`, `medium`, `low` or `unknown`. Signals have no severity, so this filter returns only vulnerabilities.
 - `type`: `vulnerability` or `signal`.
+- `status`: `open`, `fixed` or `ignored`. This filters on the effective triage status (see Triage), so it is applied after triage is looked up.
 
 Items are sorted by `score` (highest first), then by id.
 
@@ -419,7 +420,11 @@ Response `200`:
         { "type": "ADVISORY", "url": "https://github.com/advisories/GHSA-35jh-r3h4-6jhm" }
       ],
       "score": 40,
-      "approximate": false
+      "approximate": false,
+      "status": "open",
+      "reopened": false,
+      "escalated": null,
+      "triage": null
     }
   ],
   "page": 1,
@@ -430,7 +435,11 @@ Response `200`:
 
 A finding's `kind` is `vulnerability` (from OSV) or `signal` (from npm). For signals, `signalKind` is one of the kinds below and `detail` explains the signal.
 
-Errors: `400 VALIDATION_ERROR` (unknown severity or type, unknown query field), `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+`status`, `reopened`, `escalated` and `triage` are the effective triage view. See the Triage section.
+
+Errors: `400 VALIDATION_ERROR` (unknown severity, type or status, unknown query field), `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+Scans stuck in `running` for more than 10 minutes are marked `failed` (with the error "Scan did not finish; the server stopped during the scan.") and their findings are removed. This happens when the server starts and before scan reads, so a crashed scan never stays `running`.
 
 ### How severity is chosen
 
@@ -443,7 +452,7 @@ Errors: `400 VALIDATION_ERROR` (unknown severity or type, unknown query field), 
 
 ### Malicious packages
 
-A malicious package is reported as critical and gets full weight: no reach reduction for being transitive, and no dev reduction. Its install scripts run on developer machines, whether the package is direct, transitive, or dev-only. A malicious finding has no suggested safe version unless the advisory itself names a fixed version: `fixedVersions` holds only versions the advisory states, and it is empty otherwise. Phase 4's fix advisor must not invent a safe version for a malicious finding.
+A malicious package is reported as critical and gets full weight: no reach reduction for being transitive, and no dev reduction. Its install scripts run on developer machines, whether the package is direct, transitive, or dev-only. A malicious finding has no suggested safe version unless the advisory itself names a fixed version: `fixedVersions` holds only versions the advisory states, and it is empty otherwise. The fix advisor never invents a safe version for a malicious finding; it advises removal instead.
 
 ### Signals
 
@@ -472,16 +481,193 @@ The scan score is `min(100, sum of finding scores)`. Examples: a critical direct
 
 ### Fingerprints and merging
 
-A finding's `fingerprint` is a SHA-256 of the project, ecosystem, package name and advisory id (or signal kind). The installed version is not part of it, so upgrading a package keeps the same fingerprint. Triage (Phase 4) uses this to track a finding across rescans. When the same advisory affects two installed versions of one package in one upload, they become one finding with both versions in `versions`.
+A finding's `fingerprint` is a SHA-256 of the project, ecosystem, package name and advisory id (or signal kind). The installed version is not part of it, so upgrading a package keeps the same fingerprint. Triage uses this to track a finding across rescans. When the same advisory affects two installed versions of one package in one upload, they become one finding with both versions in `versions`.
 
 ### Manual test (Windows PowerShell)
 
-`scripts/manual-scan.ps1` registers a throwaway user, creates a project, uploads `server/tests/fixtures/lockfile-v3-basic.json`, scans it against the live OSV.dev and npm APIs, and prints the summary and findings. It needs the server running on `http://localhost:5000` unless you pass `-BaseUrl`.
+`scripts/manual-scan.ps1` registers a throwaway user, creates a project, uploads `server/tests/fixtures/lockfile-v3-basic.json`, scans it against the live OSV.dev and npm APIs, and prints the summary and findings. It then marks the first vulnerability as ignored, rescans, compares the two scans and prints fix advice. It needs the server running on `http://localhost:5000` unless you pass `-BaseUrl`. It has not been run yet.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\manual-scan.ps1
 powershell -ExecutionPolicy Bypass -File scripts\manual-scan.ps1 -BaseUrl http://localhost:5000
 ```
+
+## Triage
+
+Each finding can be marked `open`, `fixed` or `ignored`. Triage is stored per project and fingerprint, not per scan or upload, so it survives rescans and deleting an upload. Deleting the project deletes its triage.
+
+Every triage change appends to the record's `history` (who, when, status, reason, note). The last 20 entries are kept.
+
+### PATCH /api/projects/:projectId/scans/:scanId/findings/:findingId
+
+Body:
+
+```json
+{ "status": "ignored", "reason": "Only used in tests", "note": "Revisit after the release" }
+```
+
+- `status`: `open`, `fixed` or `ignored`.
+- `reason`: required when `status` is `ignored` (3 to 200 characters). Not allowed for any other status.
+- `note`: optional, up to 500 characters.
+
+Marking a finding `fixed` records when. Marking it `ignored` records the severity and malicious flag at that moment, so later changes can be flagged (see below).
+
+Response `200`:
+
+```json
+{
+  "finding": {
+    "id": "6650f5b2a9b3d4e5f6a7b8cf",
+    "packageName": "lodash",
+    "status": "ignored",
+    "reopened": false,
+    "escalated": null,
+    "triage": {
+      "status": "ignored",
+      "reason": "Only used in tests",
+      "note": "Revisit after the release",
+      "updatedAt": "2026-12-24T10:00:00.000Z"
+    }
+  }
+}
+```
+
+Errors: `400 VALIDATION_ERROR` (missing or unexpected reason, unknown status), `401 UNAUTHORIZED`, `404 NOT_FOUND` (not your finding, or not in this scan).
+
+### POST /api/projects/:projectId/findings/triage
+
+Marks several findings at once.
+
+```json
+{ "findingIds": ["6650f5b2a9b3d4e5f6a7b8cf"], "status": "fixed" }
+```
+
+- `findingIds`: 1 to 100 unique ids, all findings in this project.
+- The same `status`, `reason` and `note` rules as the single route.
+
+All or nothing: if any id is not one of your findings in this project, nothing changes and the response is `404 NOT_FOUND`.
+
+Response `200`: `{ "updated": 1 }`.
+
+### The effective status
+
+The `status` on a finding is what the user has decided, adjusted for the scan it appears in:
+
+- `open`: never triaged, or reset to open.
+- `fixed`: marked fixed, and this scan started before the fix.
+- `ignored`: marked ignored.
+- `reopened: true` (status `open`): marked fixed, but this scan started after the fix and still lists the finding.
+- `escalated` (only on ignored findings): `became-malicious` when the finding is now malicious and was not at the decision, otherwise `severity-rose` when its severity is higher than at the decision. `null` otherwise.
+
+The findings list accepts `?status=open|fixed|ignored` to filter on this effective status.
+
+## History
+
+### GET /api/projects/:projectId/history
+
+The most recent scans of the project, oldest first. Query: `limit` (default 50, 1 to 200).
+
+```json
+{
+  "items": [
+    {
+      "scanId": "6650f4a1a9b3d4e5f6a7b8ce",
+      "uploadId": "6650f3a1a9b3d4e5f6a7b8cd",
+      "status": "completed",
+      "approximate": false,
+      "startedAt": "2026-12-24T09:00:00.000Z",
+      "finishedAt": "2026-12-24T09:00:04.000Z",
+      "riskScore": 40,
+      "riskDelta": 40,
+      "vulnerabilities": 1,
+      "vulnerablePackages": 1
+    }
+  ]
+}
+```
+
+`riskDelta` is the change from the scan before it in this list. It is `null` for the first scan, and whenever either scan `failed` or is still `running`, because those have no meaningful score.
+
+Errors: `400 VALIDATION_ERROR` (limit outside 1 to 200), `401 UNAUTHORIZED`, `404 NOT_FOUND`.
+
+## Compare
+
+### GET /api/projects/:projectId/compare?base=<scanId>&head=<scanId>
+
+Compares two scans of the same project. Findings are matched by fingerprint.
+
+```json
+{
+  "base": { "scanId": "...", "status": "completed", "riskScore": 30, "createdAt": "..." },
+  "head": { "scanId": "...", "status": "completed", "riskScore": 40, "createdAt": "..." },
+  "riskDelta": 10,
+  "categories": {
+    "new": {
+      "count": 1,
+      "truncated": false,
+      "items": [{ "fingerprint": "...", "packageName": "qs", "baseChecked": true }]
+    },
+    "resolved": { "count": 1, "truncated": false, "items": [] },
+    "notChecked": { "count": 0, "truncated": false, "items": [] },
+    "severityChanged": { "count": 0, "truncated": false, "items": [] },
+    "unchanged": { "count": 0, "truncated": false, "items": [] }
+  }
+}
+```
+
+- `new`: in head, not in base. `baseChecked` says whether base actually looked at that package for that source. When it is `false`, base could not have shown the finding, so it is not proof of a new problem.
+- `resolved`: in base, not in head, and head looked at that package for that source and did not fail. A finding is never called resolved just because the head scan missed it.
+- `notChecked`: in base, not in head, but head did not check it. We cannot say whether it was fixed.
+- `severityChanged`: in both, with a different severity (`fromSeverity`, `toSeverity`).
+- `unchanged`: in both, same severity.
+
+Each list holds at most 200 items. `count` is the true total, and `truncated` is `true` when items were cut off. `riskDelta` is `null` when either scan failed.
+
+Errors: `400 VALIDATION_ERROR` (missing `base` or `head`), `401 UNAUTHORIZED`, `404 NOT_FOUND` (a scan is not in this project, or not yours).
+
+## Fix advice
+
+### GET /api/projects/:projectId/scans/:scanId/fix-advice
+
+One item per vulnerable package in the scan. The advice comes from known advisories only.
+
+```json
+{
+  "scanId": "6650f4a1a9b3d4e5f6a7b8ce",
+  "disclaimer": "Based on known advisories only. A suggested version is not guaranteed safe.",
+  "items": [
+    {
+      "packageName": "lodash",
+      "installed": ["4.17.15"],
+      "dependency": "direct",
+      "action": "upgrade",
+      "suggestedVersion": "4.17.21",
+      "majorChange": false,
+      "command": "npm install lodash@4.17.21",
+      "override": null,
+      "parent": null,
+      "malicious": false,
+      "advisories": ["GHSA-35jh-r3h4-6jhm"],
+      "reason": null
+    }
+  ]
+}
+```
+
+How the suggestion is chosen:
+
+- A fixed version is suggested only if no advisory for that package affects it. The advisory's affected ranges are checked, so a version that fixes one advisory but is still inside another is not suggested.
+- The lowest such version is picked. A version in the same major is preferred. If the only safe version is in a newer major, `majorChange` is `true`.
+- If the advisory's ranges cannot be read, no version is suggested (`reason: "unverifiable-ranges"`).
+- `action` is `upgrade`, `remove` or `none`. `none` comes with a `reason` such as `no-fixed-version`, `no-safe-version` or `invalid-name`.
+
+What to do with it:
+
+- A direct dependency gets `command`: `npm install <name>@<version>`. If `majorChange` is `true`, expect breaking changes.
+- A transitive dependency gets no command. It gets `override` (for `package.json` `overrides`) with `needsTesting: true`, and `parent` when the lockfile shows what pulls it in. Test the overrides before relying on them.
+- A malicious package gets `action: "remove"` unless its advisory states a safe fixed version. Its `command` is `npm uninstall <name>` for a direct dependency. For a transitive one, remove the parent instead.
+
+Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
 
 ## Health
 

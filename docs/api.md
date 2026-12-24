@@ -674,6 +674,51 @@ What to do with it:
 
 Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND`.
 
+## AI explainer
+
+### POST /api/projects/:projectId/scans/:scanId/findings/:findingId/explain
+
+Explains one vulnerability finding in plain English, using Groq. The answer is AI-generated and may be wrong; the fix advice is the source of truth.
+
+- Needs a signed-in user who owns the project. Anyone else gets `404 NOT_FOUND`.
+- Rate limit: 10 requests per user per hour, counting cached answers too (`RATE_LIMITED`, 429).
+- Only public advisory data is sent to Groq: package name, installed versions, advisory ID, summary (cut to 500 characters), severity and fixed versions. No user, project or file data.
+- The feature is off unless the server has `GROQ_API_KEY`. Without it the endpoint returns `503 AI_NOT_CONFIGURED`.
+- Answers are cached per advisory, package, installed versions and model. A changed advisory gets a new answer. Failures are never cached.
+
+Response `200`:
+
+```json
+{
+  "explanation": {
+    "text": "Attackers can pollute objects through minimist. Your 1.2.5 install is affected. Upgrade to 1.2.6 or later.",
+    "model": "openai/gpt-oss-120b",
+    "generatedAt": "2026-12-24T10:00:00.000Z",
+    "cached": false
+  },
+  "disclaimer": "AI-generated and may be wrong. The fix advice is the source of truth."
+}
+```
+
+The answer is checked before it is returned: it must be short, must name only the installed or fixed versions, and must not contain a package-manager command. An answer that fails the check is an error, not a trimmed answer.
+
+Errors:
+
+- `400 VALIDATION_ERROR`: invalid ID.
+- `401 UNAUTHORIZED`: not signed in.
+- `404 NOT_FOUND`: project, scan or finding missing, not owned, or the finding is not in this scan.
+- `422 NOT_EXPLAINABLE`: the finding is a signal, or has no advisory ID.
+- `429 RATE_LIMITED`: this user has used the hourly limit.
+- `429 AI_RATE_LIMITED`: Groq is busy. Try again later.
+- `502 AI_UNAVAILABLE`: Groq could not be reached, or returned an error.
+- `502 AI_BAD_RESPONSE`: Groq's answer was empty, not JSON, too long, or failed the checks above.
+- `503 AI_NOT_CONFIGURED`: no `GROQ_API_KEY` on the server.
+- `504 AI_TIMEOUT`: Groq did not answer within 15 seconds.
+
+No request is retried automatically.
+
+---
+
 ## Health
 
 ### GET /api/health

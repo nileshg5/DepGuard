@@ -19,6 +19,7 @@ const app = createApp({
   clientUrl: env.clientUrl,
   jwtSecret: env.jwtSecret,
   jwtExpiresIn: env.jwtExpiresIn,
+  groq: env.groq,
 });
 
 app.listen(env.port, () => {

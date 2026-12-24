@@ -4,6 +4,7 @@ import { getScan, listFindings } from '../api/endpoints.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ApproximateNote } from '../components/scan/ApproximateNote.jsx';
 import { BulkTriageBar } from '../components/scan/BulkTriageBar.jsx';
+import { ExplainPanel } from '../components/scan/ExplainPanel.jsx';
 import { FindingDetails } from '../components/scan/FindingDetails.jsx';
 import { FixAdvicePanel } from '../components/scan/FixAdvicePanel.jsx';
 import { FindingsTable } from '../components/scan/FindingsTable.jsx';
@@ -178,6 +179,9 @@ export default function ScanPage() {
               finding={selected}
               onSaved={onTriaged}
             />
+            {selected.kind === 'vulnerability' && (
+              <ExplainPanel projectId={projectId} scanId={scanId} finding={selected} />
+            )}
           </div>
         </section>
       )}

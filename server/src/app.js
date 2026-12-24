@@ -15,11 +15,13 @@ import { createCompareRouter } from './routes/compare.routes.js';
 import { createHistoryRouter } from './routes/history.routes.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { aiConfig, DEFAULT_GROQ_MODEL } from './config/ai.config.js';
 
 const JSON_BODY_LIMIT = '100kb';
 
 // scan: optional { fetchImpl, config } so tests can replace the external services and limits.
-export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits, scan }) {
+// groq: optional { apiKey, model, fetchImpl, config }. Without apiKey the explainer says "not configured".
+export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits, scan, groq }) {
   const app = express();
 
   app.use(morgan('dev'));
@@ -35,9 +37,18 @@ export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits, scan
     '/api/projects/:projectId/uploads/:uploadId/scans',
     createScanUploadRouter({ jwtSecret, scanOptions, scanLimit: rateLimits?.scan }),
   );
+  const groqOptions = {
+    apiKey: groq?.apiKey ?? null,
+    model: groq?.model ?? DEFAULT_GROQ_MODEL,
+    fetchImpl: groq?.fetchImpl,
+    config: groq?.config ?? aiConfig.groq,
+  };
   app.use('/api/projects/:projectId/findings', createFindingTriageRouter({ jwtSecret }));
   app.use('/api/projects/:projectId/uploads', createUploadRouter({ jwtSecret }));
-  app.use('/api/projects/:projectId/scans', createProjectScanRouter({ jwtSecret }));
+  app.use(
+    '/api/projects/:projectId/scans',
+    createProjectScanRouter({ jwtSecret, groq: groqOptions, explainLimit: rateLimits?.explain }),
+  );
   app.use('/api/projects/:projectId/history', createHistoryRouter({ jwtSecret }));
   app.use('/api/projects/:projectId/compare', createCompareRouter({ jwtSecret }));
   app.use('/api/projects', createProjectRouter({ jwtSecret }));

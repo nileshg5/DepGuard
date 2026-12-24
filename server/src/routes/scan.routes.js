@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import * as scanController from '../controllers/scan.controller.js';
 import * as fixController from '../controllers/fix.controller.js';
+import { createExplainHandler } from '../controllers/explain.controller.js';
+import { aiConfig } from '../config/ai.config.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import { requireOwnedProject } from '../middleware/ownedProject.js';
-import { createScanLimiter } from '../middleware/rateLimit.js';
+import { createScanLimiter, createUserLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 import { uploadParamsSchema } from '../validators/upload.validators.js';
 import {
@@ -33,7 +35,7 @@ export function createScanUploadRouter({ jwtSecret, scanOptions, scanLimit }) {
 }
 
 // GET /api/projects/:projectId/scans and its sub-routes
-export function createProjectScanRouter({ jwtSecret }) {
+export function createProjectScanRouter({ jwtSecret, groq, explainLimit }) {
   const router = Router({ mergeParams: true });
   router.use(createRequireAuth({ jwtSecret }));
 
@@ -67,6 +69,15 @@ export function createProjectScanRouter({ jwtSecret }) {
     validate({ params: scanParamsSchema }),
     requireOwnedProject,
     fixController.getFixAdvice,
+  );
+
+  // Per-user limit: counts cached answers too, so repeated clicks cannot spend the Groq quota.
+  router.post(
+    '/:scanId/findings/:findingId/explain',
+    createUserLimiter(explainLimit ?? aiConfig.rateLimit),
+    validate({ params: findingParamsSchema }),
+    requireOwnedProject,
+    createExplainHandler(groq),
   );
 
   return router;

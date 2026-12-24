@@ -255,17 +255,48 @@ Client: 14 test files, 100 tests pass (Vitest, Testing Library). Server: 332 tes
 
 **Task**
 
+Backend and UI. A signed-in owner can ask for a plain-English explanation of one vulnerability finding. The explanation comes from Groq, called only from the server. The key is optional: without it the endpoint says it is not configured and the rest of the app runs. Answers are cached per advisory and labelled AI-generated.
+
 **Prompt used**
+
+The Phase 6 brief in the project chat, routed through the code0 plan workflow: plan submitted, approved, then built task by task. The plan was checked against Groq's current docs: the chat endpoint is `POST https://api.groq.com/openai/v1/chat/completions`, and `openai/gpt-oss-120b` is the replacement Groq names for several retired models. Groq's free-tier limits differ between sources and could not be confirmed, so the app has its own per-user limit.
 
 **What the AI did**
 
-**What I verified**
+- Config: `GROQ_API_KEY` is optional and never required by `loadEnv`; `GROQ_MODEL` defaults to `openai/gpt-oss-120b`. Limits and timeouts are in `server/src/config/ai.config.js`.
+- Groq client (`services/ai/groq.client.js`): one call, 15-second timeout, no retries (a retry after 429 makes the limit worse). Timeout, 429, other HTTP errors, and bad answers each map to their own code. The key is sent only in the Authorization header and never appears in an error.
+- Prompt (`services/ai/explain.prompt.js`): the advisory data goes in the user message as JSON, behind a line that says it is untrusted text. Instructions are in the system message. Text is trimmed to caps and control characters are removed. Only public advisory fields are included.
+- Cache (`models/ai-explanation.model.js`, `services/ai/explain.keys.js`): one answer per advisory, package, installed versions and model. A digest of the advisory summary, severity and fixed versions makes a changed advisory a cache miss. Only validated answers are stored, and the cache is shared across owners because it holds only public data.
+- Validation (`services/ai/explain.service.js`): an answer is refused, not trimmed, when it is empty, over 1200 characters, names a version outside the installed or fixed versions, or contains npm, npx, yarn or pnpm.
+- Endpoint: `POST .../findings/:findingId/explain`. Order: sign-in, per-user limit (10 per hour, counting cached answers), parameter check, ownership check, not-configured check, finding lookup (404 unless it is in this scan), signal refused (422), then the explanation. Errors are in `docs/api.md`.
+- UI: an Explain button under the finding details, with the button-to-progress and a skeleton while it waits. The answer is plain text under "AI-generated, may be wrong". Errors use their own sentences, and retry is offered only where a retry can help.
+- Tests with Groq replaced by a fake: server `explain.test.js` (19), `ai.groq.test.js` (11), `ai.explain.service.test.js` (10), `ai.cache.test.js` (6), `env.test.js` (5). Client `explainPanel.test.jsx` (10) and `lib/explain.test.js` (6).
 
-- [ ]
+**What I verified**
 
 **Bugs found**
 
+- An earlier edit script stopped partway and left `env.js` declaring the default model twice. Found by the next test run and corrected by hand; the syntax was re-checked.
+- A test expected a second identical request to call Groq again. It is a correct cache hit, so the test now uses a different advisory for the failing case.
+- A control-character regex in a test broke the lint rule `no-control-regex`; replaced with string checks.
+- The Groq default model may be retired by the time the feature is turned on. `GROQ_MODEL` overrides it; the manual check against `GET /openai/v1/models` is in the click-through list below.
+
+**Manual click-through checklist**
+
+Needs a real key in `server/.env` (added by you, never committed).
+
+- [ ] `GET https://api.groq.com/openai/v1/models` with your key lists the default model. If not, set `GROQ_MODEL` to one that is listed.
+- [ ] Without `GROQ_API_KEY`: Explain shows "AI explanations are not set up on this server." and no retry button.
+- [ ] With the key: Explain on a vulnerability finding shows the answer under the AI-generated label.
+- [ ] Explain the same finding again: the answer says it was saved earlier, and the server log shows no second Groq call.
+- [ ] Explain on a finding from another scan or project you do not own: 404.
+- [ ] Explain eleven times in an hour: the eleventh shows the "Too many explanations" message.
+- [ ] Turn off the network or set a wrong model name: a clear message appears, and Try again works once the cause is fixed.
+- [ ] Answer text is shown as plain text, with no links rendered.
+
 **Outcome**
+
+Server: 29 test files, 383 tests pass. Client: 16 test files, 116 tests pass. `npm run lint`, `npm run format:check` and `npm --prefix client run build` are clean. Not verified against live Groq (no real key was used, and tests never make a network call), not in a real browser, and the default model's availability is unconfirmed. Not committed.
 
 ---
 

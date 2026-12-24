@@ -1,5 +1,6 @@
 import { Project } from '../models/project.model.js';
 import { AppError } from '../utils/AppError.js';
+import { deleteScansForProject } from './scan/scan.cleanup.js';
 import { deleteUploadsForProject } from './upload.service.js';
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -41,5 +42,6 @@ export async function updateProject(ownerId, projectId, data) {
 export async function deleteProject(ownerId, projectId) {
   const project = await Project.findOneAndDelete({ _id: projectId, owner: ownerId });
   if (!project) throw notFound();
+  await deleteScansForProject(project.id);
   await deleteUploadsForProject(project.id);
 }

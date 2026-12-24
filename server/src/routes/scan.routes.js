@@ -1,0 +1,56 @@
+import { Router } from 'express';
+import * as scanController from '../controllers/scan.controller.js';
+import { createRequireAuth } from '../middleware/auth.js';
+import { requireOwnedProject } from '../middleware/ownedProject.js';
+import { createScanLimiter } from '../middleware/rateLimit.js';
+import { validate } from '../middleware/validate.js';
+import { uploadParamsSchema } from '../validators/upload.validators.js';
+import {
+  findingsQuerySchema,
+  scanListParamsSchema,
+  scanParamsSchema,
+} from '../validators/scan.validators.js';
+import { paginationQuerySchema } from '../validators/common.validators.js';
+
+// POST /api/projects/:projectId/uploads/:uploadId/scans
+export function createScanUploadRouter({ jwtSecret, scanOptions, scanLimit }) {
+  const router = Router({ mergeParams: true });
+  router.use(createRequireAuth({ jwtSecret }));
+
+  router.post(
+    '/',
+    createScanLimiter(scanLimit),
+    validate({ params: uploadParamsSchema }),
+    requireOwnedProject,
+    scanController.createScanHandler(scanOptions),
+  );
+
+  return router;
+}
+
+// GET /api/projects/:projectId/scans and its sub-routes
+export function createProjectScanRouter({ jwtSecret }) {
+  const router = Router({ mergeParams: true });
+  router.use(createRequireAuth({ jwtSecret }));
+
+  router.get(
+    '/',
+    validate({ params: scanListParamsSchema, query: paginationQuerySchema }),
+    requireOwnedProject,
+    scanController.listScans,
+  );
+  router.get(
+    '/:scanId',
+    validate({ params: scanParamsSchema }),
+    requireOwnedProject,
+    scanController.getScan,
+  );
+  router.get(
+    '/:scanId/findings',
+    validate({ params: scanParamsSchema, query: findingsQuerySchema }),
+    requireOwnedProject,
+    scanController.listFindings,
+  );
+
+  return router;
+}

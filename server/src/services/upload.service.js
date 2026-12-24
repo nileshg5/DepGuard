@@ -1,5 +1,6 @@
 import { Upload } from '../models/upload.model.js';
 import { AppError } from '../utils/AppError.js';
+import { deleteScansForUpload } from './scan/scan.cleanup.js';
 
 const DEFAULT_PAGE_SIZE = 20;
 const SUMMARY_EXCLUDED_FIELDS = '-dependencies -skipped';
@@ -44,6 +45,7 @@ export async function deleteUpload(ownerId, projectId, uploadId) {
     project: projectId,
   });
   if (!upload) throw notFound();
+  await deleteScansForUpload(upload.id);
 }
 
 export function deleteUploadsForProject(projectId) {

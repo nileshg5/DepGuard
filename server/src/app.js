@@ -6,12 +6,14 @@ import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createProjectRouter } from './routes/project.routes.js';
 import { createUploadRouter } from './routes/upload.routes.js';
+import { createProjectScanRouter, createScanUploadRouter } from './routes/scan.routes.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const JSON_BODY_LIMIT = '100kb';
 
-export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits }) {
+// scan: optional { fetchImpl, config } so tests can replace the external services and limits.
+export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits, scan }) {
   const app = express();
 
   app.use(morgan('dev'));
@@ -21,7 +23,14 @@ export function createApp({ clientUrl, jwtSecret, jwtExpiresIn, rateLimits }) {
 
   app.use('/api', healthRoutes);
   app.use('/api/auth', createAuthRouter({ jwtSecret, jwtExpiresIn, rateLimits }));
+  // Scan routes come before the upload and project routers, which apply auth to their whole prefix.
+  const scanOptions = { fetchImpl: scan?.fetchImpl, config: scan?.config };
+  app.use(
+    '/api/projects/:projectId/uploads/:uploadId/scans',
+    createScanUploadRouter({ jwtSecret, scanOptions, scanLimit: rateLimits?.scan }),
+  );
   app.use('/api/projects/:projectId/uploads', createUploadRouter({ jwtSecret }));
+  app.use('/api/projects/:projectId/scans', createProjectScanRouter({ jwtSecret }));
   app.use('/api/projects', createProjectRouter({ jwtSecret }));
 
   app.use(notFound);

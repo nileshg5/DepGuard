@@ -38,6 +38,57 @@ export function toUploadDetail(upload) {
   };
 }
 
+export function toScanSummary(scan) {
+  return {
+    id: scan.id,
+    projectId: scan.project.toString(),
+    uploadId: scan.upload.toString(),
+    status: scan.status,
+    riskScore: scan.riskScore,
+    approximate: scan.approximate,
+    counts: scan.counts,
+    coverage: scan.coverage.map((item) => ({
+      check: item.check,
+      status: item.status,
+      notChecked: item.notChecked.map((entry) => ({
+        name: entry.name,
+        version: entry.version,
+        reason: entry.reason,
+      })),
+    })),
+    error: scan.error,
+    startedAt: scan.startedAt,
+    finishedAt: scan.finishedAt,
+    createdAt: scan.createdAt,
+  };
+}
+
+export function toFinding(finding) {
+  return {
+    id: finding.id,
+    scanId: finding.scan.toString(),
+    kind: finding.kind,
+    signalKind: finding.signalKind,
+    fingerprint: finding.fingerprint,
+    packageName: finding.packageName,
+    ecosystem: finding.ecosystem,
+    versions: finding.versions,
+    direct: finding.direct,
+    dev: finding.dev,
+    osvId: finding.osvId,
+    aliases: finding.aliases,
+    summary: finding.summary,
+    detail: finding.detail,
+    severity: finding.severity,
+    severitySource: finding.severitySource,
+    malicious: finding.malicious,
+    fixedVersions: finding.fixedVersions,
+    references: finding.references.map((ref) => ({ type: ref.type, url: ref.url })),
+    score: finding.score,
+    approximate: finding.approximate,
+  };
+}
+
 export function toProject(project) {
   return {
     id: project.id,

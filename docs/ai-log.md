@@ -110,10 +110,22 @@ Phase 2 built and tested against mongodb-memory-server: 95 tests pass, lint and 
 ## Phase 3: Scan engine
 
 **Task**
+Backend only. Scan endpoints under `/api/projects/:projectId/uploads/:uploadId/scans` and the scan read routes, with OSV.dev batch and detail lookups, npm registry and downloads signals for direct dependencies, a documented risk score, Scan and Finding models with stable fingerprints, `completed` / `partial` / `failed` status that never reports an unchecked source as clean, mocked HTTP tests, and docs.
 
 **Prompt used**
+The Phase 3 brief in the project chat, routed through the code0 plan workflow: plan submitted, approved, then built task by task. Before coding, the OSV and npm documentation was read, and the OSV OpenAPI spec was checked for the batch limit.
 
 **What the AI did**
+
+- Read the OSV API, the OSV schema, the OSV OpenAPI spec, the npm download-count docs and the npm packument format before writing the clients.
+- Added `scan.config.js` (every threshold and limit in one file), CVSS v3.x base-score code and severity banding, and the risk score.
+- Added a bounded HTTP wrapper: timeouts, retries with backoff only for network errors, timeouts, 429 and 5xx, a size cap, and a concurrency helper that settles every item.
+- Added the OSV client: batch queries in chunks of 100 (the spec allows 1000), follow-up pages through `/v1/query` (page tokens are not accepted by the batch endpoint), withdrawn advisories ignored, CVE aliases first, fixed versions for the exact package.
+- Added the npm client: packument with the scoped name encoded, downloads for the same name unencoded, signals for new release, low downloads, deprecated, and unknown package.
+- Added Scan and Finding models, a fingerprint that leaves the version out, serializers, the scanner (status matrix, merging, coverage), a scan service, and the four routes with a rate limit.
+- Upload and project deletes cascade to scans and findings. The cascade helpers live in `scan.cleanup.js` to avoid an import cycle.
+- Wrote a shared fake for OSV and npm that records any unmocked URL, so a test cannot quietly reach the network.
+- Wrote `scripts/manual-scan.ps1` for the manual check.
 
 **What I verified**
 
@@ -121,7 +133,16 @@ Phase 2 built and tested against mongodb-memory-server: 95 tests pass, lint and 
 
 **Bugs found**
 
+- The npm client dropped the low-downloads signal when the registry call failed, because the signal was only evaluated with a packument. Fixed: the downloads signal is evaluated independently.
+- A failed downloads lookup for an unknown package (404) was counted as a request failure. Fixed: it is recorded as "no public download data", which marks the scan partial without calling it failed.
+- The scanner passed a stray `config` field into finding documents. Removed.
+- A test fake returned the same `Response` twice, so the second read failed as a network error. Fixed in the test.
+- Mongoose sub-documents do not compare with `toEqual`; tests now compare plain fields.
+- The Prettier check flagged test files; fixed with `prettier --write` on the files this phase changed, as approved.
+- Live scan: `devopt@1.0.0` has OSV advisory `MAL-2025-181` (a malicious package), but it was reported as severity "unknown" with score 1.25 and ranked last. OSV `MAL-` records carry no CVSS vector, so the severity fell through to unknown, and the dev-only halving (twice) pushed the score to 1.25. Fixed: an advisory whose ID or alias starts with `MAL-` is critical with `severitySource` `malicious` and `malicious: true`; a malicious finding gets full weight, with no reach or dev reduction (a follow-up decision by the user, which replaced an earlier version that kept the transitive halving); its `fixedVersions` holds only versions the advisory states. Tests added in `scan.malicious.test.js` and `scan.engine.test.js`. The live case has not been re-run against OSV.dev.
+
 **Outcome**
+Phase 3 built and tested with all external HTTP mocked: 225 server tests pass, lint and format are clean. Not verified against live OSV.dev or npm, and not verified against Atlas. The manual script has not been run. Not committed.
 
 ---
 

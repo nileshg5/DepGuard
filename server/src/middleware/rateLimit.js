@@ -19,6 +19,12 @@ function createLimiter({ windowMs, limit }) {
   });
 }
 
+export const DEFAULT_SCAN_RATE_LIMIT = { windowMs: 60 * MINUTE, limit: 20 };
+
+export function createScanLimiter(limit = DEFAULT_SCAN_RATE_LIMIT) {
+  return createLimiter(limit);
+}
+
 export function createAuthLimiters(limits = DEFAULT_AUTH_RATE_LIMITS) {
   return {
     register: createLimiter(limits.register),

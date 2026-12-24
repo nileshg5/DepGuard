@@ -2,7 +2,9 @@ import { Finding } from '../../models/finding.model.js';
 import { Scan } from '../../models/scan.model.js';
 import { Triage } from '../../models/triage.model.js';
 
-export const STALE_SCAN_MS = 10 * 60 * 1000;
+// Longer than the worst case of a slow but live scan (every request timing out and retrying,
+// about 50 minutes with the current timeouts), so a live scan is never failed by mistake.
+export const STALE_SCAN_MS = 60 * 60 * 1000;
 export const STALE_SCAN_ERROR = 'Scan did not finish; the server stopped during the scan.';
 
 // Findings go first so no finding is left pointing at a deleted scan.

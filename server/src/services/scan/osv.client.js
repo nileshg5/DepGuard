@@ -110,9 +110,9 @@ export async function getVulnerability(id, options = {}) {
   const url = `${config.osv.baseUrl}/vulns/${encodeURIComponent(id)}`;
   const { json } = await fetchJson(url, {
     fetchImpl: options.fetchImpl ?? globalThis.fetch,
-    timeoutMs: config.http.timeoutMs,
-    retries: config.http.retries,
-    backoffMs: config.http.backoffMs,
+    timeoutMs: config.osv.detailTimeoutMs,
+    retries: config.osv.detailRetries,
+    backoffMs: config.osv.detailBackoffMs,
   });
   if (typeof json?.id !== 'string') {
     throw new ExternalError('malformed', 'Advisory has no id', { url });

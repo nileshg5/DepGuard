@@ -18,8 +18,9 @@ const unique = (values) => [...new Set(values)];
 // Advice for one package, from its vulnerability findings in one scan.
 //   findings: [{ osvId, fixedVersions, affectedRanges, malicious }] for this package
 //   installs: [{ version, direct, parent }] where the package is installed, from the upload
+//   unreadAdvisories: true when the scan could not read every advisory for this package
 // Returns a plain object; nothing here is a command to run without the user reading it.
-export function adviseFix({ packageName, findings, installs }) {
+export function adviseFix({ packageName, findings, installs, unreadAdvisories = false }) {
   const base = {
     packageName,
     installed: [],
@@ -32,6 +33,7 @@ export function adviseFix({ packageName, findings, installs }) {
     parent: null,
     malicious: findings.some((f) => f.malicious),
     advisories: unique(findings.map((f) => f.osvId).filter(Boolean)),
+    incomplete: unreadAdvisories,
     reason: null,
   };
 
@@ -51,6 +53,21 @@ export function adviseFix({ packageName, findings, installs }) {
   };
 
   const malicious = withDetails.malicious;
+  const removal = (reason) => ({
+    ...withDetails,
+    action: 'remove',
+    command: direct ? `npm uninstall ${packageName}` : null,
+    reason,
+  });
+
+  // A malicious package is already known to be bad, so removal stands even with unread advisories.
+  // Otherwise an unread advisory could name a different fix, so no version is suggested.
+  if (unreadAdvisories) {
+    return malicious
+      ? removal('malicious-advisories-incomplete')
+      : { ...withDetails, reason: 'advisories-not-read' };
+  }
+
   const unverifiable = findings.some((f) => !f.affectedRanges?.length);
   const fixes = unique(findings.flatMap((f) => f.fixedVersions ?? []))
     .filter((v) => isValidExactVersion(v) && semver.gt(v, highest))
@@ -65,14 +82,7 @@ export function adviseFix({ packageName, findings, installs }) {
     : fixes.filter((v) => !findings.some((f) => f.affectedRanges.some((r) => inRange(v, r))));
   const pick = safe.find((v) => major(v) === major(highest)) ?? safe[0] ?? null;
 
-  if (malicious && !pick) {
-    return {
-      ...withDetails,
-      action: 'remove',
-      command: direct ? `npm uninstall ${packageName}` : null,
-      reason: 'malicious-no-safe-version',
-    };
-  }
+  if (malicious && !pick) return removal('malicious-no-safe-version');
 
   if (!pick) {
     return {

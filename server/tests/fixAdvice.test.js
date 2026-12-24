@@ -147,6 +147,36 @@ describe('GET /api/projects/:projectId/scans/:scanId/fix-advice', () => {
     });
   });
 
+  it('gives no version when the scan could not read an advisory for the package', async () => {
+    const scan = await seedScan({
+      affectedRanges: [{ introduced: '0.0.0', end: '1.2.6', endInclusive: false }],
+    });
+    await Scan.updateOne(
+      { _id: scan.id },
+      {
+        coverage: [
+          {
+            check: 'osv',
+            status: 'partial',
+            notChecked: [{ name: 'minimist', version: '1.2.5', reason: 'osv-detail:timeout' }],
+          },
+        ],
+      },
+    );
+
+    const res = await adviceFor(scan.id);
+
+    expect(res.body.items[0]).toMatchObject({
+      packageName: 'minimist',
+      action: 'none',
+      suggestedVersion: null,
+      command: null,
+      override: null,
+      incomplete: true,
+      reason: 'advisories-not-read',
+    });
+  });
+
   it('returns 404 to another user', async () => {
     const scan = await seedScan({
       affectedRanges: [{ introduced: '0.0.0', end: '1.2.6', endInclusive: false }],

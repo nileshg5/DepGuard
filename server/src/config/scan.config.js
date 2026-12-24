@@ -5,6 +5,11 @@ export const scanConfig = {
     batchSize: 100,
     maxPageRounds: 5,
     detailConcurrency: 5,
+    // Advisory records can be large and slow under load, so they get a longer timeout than the
+    // batch request. Retries wait detailBackoffMs, then double the wait each time.
+    detailTimeoutMs: 20_000,
+    detailRetries: 2,
+    detailBackoffMs: 1_000,
   },
   npm: {
     registryUrl: 'https://registry.npmjs.org',

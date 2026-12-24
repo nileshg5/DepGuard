@@ -126,18 +126,59 @@ describe('GET /api/projects/:projectId/compare', () => {
       toSeverity: 'critical',
     });
     expect(bucketNames(res.body, 'new')).toEqual(['fp-lodash-GHSA-fresh']);
-    expect(res.body.categories.new.items[0].baseChecked).toBe(true);
     expect(res.body.categories.notChecked.count).toBe(0);
   });
 
-  it('marks a new finding as not checked in base when base never looked at the package', async () => {
+  it('puts a head finding in not checked when base never looked at the package', async () => {
     const base = await makeScan({ packageNames: ['ms'] });
     const head = await makeScan({ packageNames: ['lodash'] });
     await makeFinding(head, { key: 'GHSA-new' });
 
     const res = await compare(base, head);
 
-    expect(res.body.categories.new.items[0].baseChecked).toBe(false);
+    expect(res.body.categories.new.count).toBe(0);
+    expect(res.body.categories.notChecked.items).toEqual([
+      expect.objectContaining({
+        fingerprint: 'fp-lodash-GHSA-new',
+        reason: 'base-not-checked',
+      }),
+    ]);
+  });
+
+  it('puts a head finding in not checked when the base scan failed', async () => {
+    const base = await makeScan({ status: 'failed', packageNames: ['lodash'] });
+    const head = await makeScan({ packageNames: ['lodash'] });
+    await makeFinding(head, { key: 'GHSA-seen-late' });
+
+    const res = await compare(base, head);
+
+    expect(res.body.categories.new.count).toBe(0);
+    expect(bucketNames(res.body, 'notChecked')).toEqual(['fp-lodash-GHSA-seen-late']);
+  });
+
+  it('puts a head finding in not checked when the base advisory lookup for the package timed out', async () => {
+    const base = await makeScan({
+      packageNames: ['lodash'],
+      notChecked: { osv: ['lodash'] },
+    });
+    const head = await makeScan({ packageNames: ['lodash'] });
+    await makeFinding(head, { key: 'GHSA-behind-timeout' });
+
+    const res = await compare(base, head);
+
+    expect(res.body.categories.new.count).toBe(0);
+    expect(bucketNames(res.body, 'notChecked')).toEqual(['fp-lodash-GHSA-behind-timeout']);
+  });
+
+  it('keeps a head finding as new when base checked the package for that source', async () => {
+    const base = await makeScan({ packageNames: ['lodash'] });
+    const head = await makeScan({ packageNames: ['lodash'] });
+    await makeFinding(head, { key: 'GHSA-really-new' });
+
+    const res = await compare(base, head);
+
+    expect(bucketNames(res.body, 'new')).toEqual(['fp-lodash-GHSA-really-new']);
+    expect(res.body.categories.notChecked.count).toBe(0);
   });
 
   it('does not call a finding resolved when head did not check its package', async () => {

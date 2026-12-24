@@ -64,10 +64,12 @@ export async function compareScans(ownerId, projectId, baseId, headId) {
   for (const finding of headFindings) {
     const before = baseByFingerprint.get(finding.fingerprint);
     if (!before) {
-      // Not in base: it may be genuinely new, or base never looked at this package.
-      buckets.new.push(
-        item(finding, { baseChecked: covers(base, finding.packageName, checkFor(finding)) }),
-      );
+      // Not in base. It is only new if base looked for it; otherwise base simply did not see it.
+      if (covers(base, finding.packageName, checkFor(finding))) {
+        buckets.new.push(item(finding));
+      } else {
+        buckets.notChecked.push(item(finding, { reason: 'base-not-checked' }));
+      }
     } else if (before.severity !== finding.severity) {
       buckets.severityChanged.push(
         item(finding, {
@@ -86,7 +88,7 @@ export async function compareScans(ownerId, projectId, baseId, headId) {
       buckets.resolved.push(item(finding));
     } else {
       // Gone from head, but head did not check it, so we cannot say it was fixed.
-      buckets.notChecked.push(item(finding));
+      buckets.notChecked.push(item(finding, { reason: 'head-not-checked' }));
     }
   }
 

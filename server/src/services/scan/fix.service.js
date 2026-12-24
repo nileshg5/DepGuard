@@ -28,6 +28,11 @@ export async function getFixAdvice(ownerId, projectId, scanId) {
     byPackage.get(finding.packageName).push(finding);
   }
 
+  // Packages where OSV could not return every advisory (batch or detail failure). Matched by name:
+  // an unread advisory for any version of the package means its advice may be missing a fix.
+  const osvCoverage = scan.coverage?.find((c) => c.check === 'osv');
+  const unreadNames = new Set((osvCoverage?.notChecked ?? []).map((gap) => gap.name));
+
   const items = [...byPackage].map(([packageName, packageFindings]) => {
     const wanted = new Set(packageFindings.flatMap((f) => f.versions));
     const installs = (upload?.dependencies ?? [])
@@ -60,6 +65,7 @@ export async function getFixAdvice(ownerId, projectId, scanId) {
         malicious: f.malicious,
       })),
       installs,
+      unreadAdvisories: unreadNames.has(packageName),
     });
   });
 

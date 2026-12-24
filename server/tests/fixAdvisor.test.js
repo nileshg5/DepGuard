@@ -214,6 +214,56 @@ describe('adviseFix', () => {
   });
 });
 
+describe('adviseFix with unread advisories', () => {
+  it('gives no version when an advisory for the package could not be read', () => {
+    const result = adviseFix({
+      packageName: 'lodash',
+      findings: [advisory('4.17.19')],
+      installs: [direct('4.17.15')],
+      unreadAdvisories: true,
+    });
+    expect(result).toMatchObject({
+      action: 'none',
+      suggestedVersion: null,
+      command: null,
+      override: null,
+      incomplete: true,
+      reason: 'advisories-not-read',
+    });
+  });
+
+  it('keeps removal for a malicious package even when some advisories were not read', () => {
+    const result = adviseFix({
+      packageName: 'devopt',
+      findings: [
+        {
+          osvId: 'MAL-2025-181',
+          fixedVersions: ['1.0.1'],
+          affectedRanges: [{ introduced: '0.0.0', end: null, endInclusive: false }],
+          malicious: true,
+        },
+      ],
+      installs: [direct('1.0.0')],
+      unreadAdvisories: true,
+    });
+    expect(result).toMatchObject({
+      action: 'remove',
+      suggestedVersion: null,
+      command: 'npm uninstall devopt',
+      incomplete: true,
+    });
+  });
+
+  it('is complete when every advisory was read', () => {
+    const result = adviseFix({
+      packageName: 'lodash',
+      findings: [advisory('4.17.21')],
+      installs: [direct('4.17.15')],
+    });
+    expect(result).toMatchObject({ incomplete: false, suggestedVersion: '4.17.21' });
+  });
+});
+
 describe('parentNameFrom', () => {
   it('reads the parent from a nested install location', () => {
     expect(parentNameFrom('node_modules/a/node_modules/b')).toBe('a');

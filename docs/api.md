@@ -365,6 +365,8 @@ Coverage checks:
 
 `notChecked` reasons: `osv:<kind>` and `osv-detail:<kind>` for OSV, `registry:<kind>` and `downloads:<kind>` for npm, `no public download data` for a package npm does not know, `lookup limit reached` above 200 names. `<kind>` is `timeout`, `network`, `http`, `too-large` or `malformed`.
 
+Timeouts and retries (all in `server/src/config/scan.config.js`): batch and npm requests time out after 10 s and retry twice. Advisory detail requests (`osv-detail`) time out after 20 s and retry twice, with 1 s then 2 s between attempts. A request that still fails is recorded as a gap in coverage, and the findings for the package are marked incomplete where the gap affects them.
+
 Errors: `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `404 NOT_FOUND` (project or upload missing or not owned, message `Upload not found`), `429 RATE_LIMITED`.
 
 ### GET /api/projects/:projectId/scans
@@ -439,7 +441,7 @@ A finding's `kind` is `vulnerability` (from OSV) or `signal` (from npm). For sig
 
 Errors: `400 VALIDATION_ERROR` (unknown severity, type or status, unknown query field), `401 UNAUTHORIZED`, `404 NOT_FOUND`.
 
-Scans stuck in `running` for more than 10 minutes are marked `failed` (with the error "Scan did not finish; the server stopped during the scan.") and their findings are removed. This happens when the server starts and before scan reads, so a crashed scan never stays `running`.
+Scans stuck in `running` for more than 60 minutes are marked `failed`. The limit is longer than a slow but live scan can take in the worst case, so a live scan is not failed by mistake. A crashed scan therefore shows as failed up to an hour later (with the error "Scan did not finish; the server stopped during the scan.") and their findings are removed. This happens when the server starts and before scan reads, so a crashed scan never stays `running`.
 
 ### How severity is chosen
 
@@ -605,7 +607,7 @@ Compares two scans of the same project. Findings are matched by fingerprint.
     "new": {
       "count": 1,
       "truncated": false,
-      "items": [{ "fingerprint": "...", "packageName": "qs", "baseChecked": true }]
+      "items": [{ "fingerprint": "...", "packageName": "qs" }]
     },
     "resolved": { "count": 1, "truncated": false, "items": [] },
     "notChecked": { "count": 0, "truncated": false, "items": [] },
@@ -615,9 +617,11 @@ Compares two scans of the same project. Findings are matched by fingerprint.
 }
 ```
 
-- `new`: in head, not in base. `baseChecked` says whether base actually looked at that package for that source. When it is `false`, base could not have shown the finding, so it is not proof of a new problem.
+- `new`: in head, not in base, and base did look at that package for that source. This is the only case where a finding is reported as new.
 - `resolved`: in base, not in head, and head looked at that package for that source and did not fail. A finding is never called resolved just because the head scan missed it.
-- `notChecked`: in base, not in head, but head did not check it. We cannot say whether it was fixed.
+- `notChecked`: a finding we cannot classify, each with a `reason`:
+  - `base-not-checked`: in head, not in base, but base did not check that package for that source (base failed, the advisory lookup for the package timed out, or the package was not in base). Base missing it is not evidence that it is new.
+  - `head-not-checked`: in base, not in head, but head did not check it. We cannot say whether it was fixed.
 - `severityChanged`: in both, with a different severity (`fromSeverity`, `toSeverity`).
 - `unchanged`: in both, same severity.
 
@@ -659,6 +663,7 @@ How the suggestion is chosen:
 - A fixed version is suggested only if no advisory for that package affects it. The advisory's affected ranges are checked, so a version that fixes one advisory but is still inside another is not suggested.
 - The lowest such version is picked. A version in the same major is preferred. If the only safe version is in a newer major, `majorChange` is `true`.
 - If the advisory's ranges cannot be read, no version is suggested (`reason: "unverifiable-ranges"`).
+- If the scan could not read every advisory for the package (`incomplete: true`, which happens when OSV timed out or failed on one of its advisories), no version is suggested (`reason: "advisories-not-read"`). An unread advisory could name a different fix, so a version from the others could be wrong. Run the scan again to get a complete answer.
 - `action` is `upgrade`, `remove` or `none`. `none` comes with a `reason` such as `no-fixed-version`, `no-safe-version` or `invalid-name`.
 
 What to do with it:

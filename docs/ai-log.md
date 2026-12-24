@@ -159,7 +159,7 @@ The Phase 4 brief in the project chat, routed through the code0 plan workflow: p
 **What the AI did**
 
 - Storage: triage model, affected ranges stored on each finding, and the list of packages each scan checked. Affected ranges are the OSV SEMVER intervals, or `null` when they cannot be read.
-- Stale scans: a `running` scan older than 10 minutes is marked `failed` and its findings removed, at startup and before scan reads.
+- Stale scans: a `running` scan older than 60 minutes is marked `failed` and its findings removed, at startup and before scan reads.
 - Triage: single and bulk updates, history capped at 20 entries, effective status (open, fixed, ignored) with `reopened` and `escalated` flags. Bulk updates are all or nothing.
 - History: the latest scans oldest first with the risk change from the scan before. No change is shown when either scan failed.
 - Compare: findings sorted into new, resolved, not checked, severity changed and unchanged. A finding is only "resolved" when the head scan really checked that package for that source.
@@ -173,6 +173,9 @@ The Phase 4 brief in the project chat, routed through the code0 plan workflow: p
 **Bugs found**
 
 - Triage survived project deletion as orphan records. Found while writing the docs, which said project deletion removes triage. Fixed, with a test in `triage.lifecycle.test.js`.
+- Live run, first scan: `lodash@4.17.15 - osv-detail:timeout`. Fix advice still said "upgrade 4.18.0" because it only saw the advisories that were read, so the advice could miss a fix. Advice is now marked incomplete with no version when any advisory for the package could not be read (malicious packages still get removal).
+- Live run, compare: a finding that the base scan never checked (base failed, or its advisory lookup for that package timed out) was listed as "new". It is now listed as "not checked" with reason `base-not-checked`. "New" means base checked that package and did not have the finding.
+- Live run, timeouts: advisory detail requests used the 10 s batch timeout with the same timeout on each retry. They now have their own settings: 20 s per attempt, 2 retries, 1 s then 2 s backoff. The stale-scan threshold moved from 10 to 60 minutes: with every request timing out, a scan can run for about 50 minutes, and the 10-minute limit could fail a live scan and delete its findings.
 - A fix advisor draft treated a fixed version as safe when an advisory's ranges were missing, which would have suggested versions that could still be affected. Found in review. Missing ranges now mean no suggestion, and for a malicious package they mean removal.
 
 **Outcome**

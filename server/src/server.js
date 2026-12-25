@@ -22,6 +22,11 @@ const app = createApp({
   groq: env.groq,
 });
 
+// Behind a hosting proxy (Render, for example) set TRUST_PROXY=1, so that rate limits
+// count each visitor's IP address and not the proxy's.
+const trustProxy = Number(process.env.TRUST_PROXY ?? 0);
+if (Number.isInteger(trustProxy) && trustProxy > 0) app.set('trust proxy', trustProxy);
+
 app.listen(env.port, () => {
   console.log(`DepGuard server listening on port ${env.port}`);
 });

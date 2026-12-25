@@ -340,9 +340,18 @@ Built and tested locally. Not committed. Not verified in a browser, against Atla
 
 **Task**
 
+Test a fresh clone, fix what it shows, finish the documentation and prepare deployment.
+
 **Prompt used**
 
+"Complete phase 8 too", given to a Claude chat assistant outside Code0.
+
 **What the AI did**
+
+- Cloned the public repository and ran install, lint, format check, client tests, client build, server tests and `npm audit`.
+- Added a test value for `VITE_API_BASE_URL` in `client/vite.config.js`.
+- Added the optional `TRUST_PROXY` setting and `client/vercel.json` for deployment.
+- Added export and deployment notes to `README.md`.
 
 **What I verified**
 
@@ -350,4 +359,9 @@ Built and tested locally. Not committed. Not verified in a browser, against Atla
 
 **Bugs found**
 
+- Client tests failed on a fresh clone, because they depended on the untracked `client/.env`.
+- Behind a hosting proxy, the per-IP rate limits would have been shared by all visitors.
+
 **Outcome**
+
+Client: 126 tests pass without a `.env` file, and the build succeeds. `npm audit` reported no vulnerabilities. In the assistant's environment, the server tests that need a database could not run (the MongoDB download was blocked); 214 tests that ran passed. Deployment itself has not been run.

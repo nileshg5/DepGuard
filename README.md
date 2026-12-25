@@ -2,6 +2,10 @@
 
 DepGuard is a MERN application that scans the npm dependencies of a project for known vulnerabilities, malicious packages and risk signals, then helps you decide what to fix.
 
+**Live demo:** https://dep-guard-theta.vercel.app
+
+Free hosting sleeps when idle, so the first request can take about a minute.
+
 ## The problem
 
 Modern JavaScript projects pull in hundreds of packages, most of them indirectly. A developer needs to know which of them are dangerous, what to upgrade to, and what has already been reviewed. A scanner also has to be honest: if a lookup fails, the result must not look clean.
@@ -120,6 +124,16 @@ npm run dev
 Open http://localhost:5173. The API runs on http://localhost:5000.
 
 To try it quickly, copy `server/tests/fixtures/lockfile-v3-basic.json` to a folder outside the project, rename it to `package-lock.json`, upload it and scan. It lists old vulnerable versions and one package name reported as malicious. **Do not run `npm install` on it.** The scan will be `partial` because two of its package names are made up.
+
+## Deployment
+
+The API can run on [Render](https://render.com) and the client on [Vercel](https://vercel.com).
+
+**API (Render web service):** root directory `server`, build command `npm install`, start command `npm start`. Set the variables from the table above except `PORT`, which Render provides. Set `TRUST_PROXY=1` so that rate limits count each visitor. MongoDB Atlas must accept connections from Render.
+
+**Client (Vercel):** root directory `client`, framework Vite, with `VITE_API_BASE_URL` set to the Render URL. `client/vercel.json` keeps page refreshes working.
+
+Then set `CLIENT_URL` on Render to the Vercel URL, without a trailing slash.
 
 ## Testing
 

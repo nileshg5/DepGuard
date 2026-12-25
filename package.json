@@ -20,9 +20,5 @@
     "eslint-config-prettier": "latest",
     "globals": "latest",
     "prettier": "^3.10.3"
-  },
-  "dependencies": {
-    "multer": "^2.5.0",
-    "semver": "^7.8.6"
   }
 }

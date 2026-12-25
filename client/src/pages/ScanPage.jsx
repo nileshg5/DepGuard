@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { ApproximateNote } from '../components/scan/ApproximateNote.jsx';
 import { BulkTriageBar } from '../components/scan/BulkTriageBar.jsx';
 import { ExplainPanel } from '../components/scan/ExplainPanel.jsx';
+import { ExportButtons } from '../components/scan/ExportButtons.jsx';
 import { FindingDetails } from '../components/scan/FindingDetails.jsx';
 import { FixAdvicePanel } from '../components/scan/FixAdvicePanel.jsx';
 import { FindingsTable } from '../components/scan/FindingsTable.jsx';
@@ -123,6 +124,9 @@ export default function ScanPage() {
               <span className="text-sm text-slate-600">
                 {new Date(data.startedAt).toLocaleString()}
               </span>
+              <div className="ml-auto">
+                <ExportButtons projectId={projectId} scanId={scanId} />
+              </div>
             </div>
             <ScanWarning scan={data} />
             <ApproximateNote approximate={data.approximate} />

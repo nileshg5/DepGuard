@@ -1,5 +1,5 @@
 // One function per API call the screens use. Paths and field names match docs/api.md.
-import { queryString, request } from './client.js';
+import { download, queryString, request } from './client.js';
 
 // Auth
 export const register = (body) => request('/api/auth/register', { method: 'POST', body });
@@ -42,6 +42,11 @@ export const listFindings = (token, projectId, scanId, params) =>
   request(`/api/projects/${projectId}/scans/${scanId}/findings${queryString(params)}`, { token });
 export const getFixAdvice = (token, projectId, scanId) =>
   request(`/api/projects/${projectId}/scans/${scanId}/fix-advice`, { token });
+// format: 'md' or 'csv'. Resolves to { blob, filename }.
+export const downloadScanExport = (token, projectId, scanId, format) =>
+  download(`/api/projects/${projectId}/scans/${scanId}/export${queryString({ format })}`, {
+    token,
+  });
 
 // Triage
 export const updateFindingTriage = (token, projectId, scanId, findingId, body) =>

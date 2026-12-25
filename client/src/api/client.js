@@ -47,13 +47,45 @@ export async function request(path, { method = 'GET', token, body, formData, sig
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
 
-  if (!res.ok) {
-    const error = data?.error ?? {};
-    const apiError = new ApiError(res.status, error.code ?? `HTTP_${res.status}`, error.message);
-    if (res.status === 401 && token && unauthorizedHandler) unauthorizedHandler(apiError);
-    throw apiError;
-  }
+  if (!res.ok) throw apiErrorFrom(res, data, token);
   return data;
+}
+
+// Builds the ApiError for a failed response. A 401 on a signed-in request ends the session.
+export function apiErrorFrom(res, data, token) {
+  const error = data?.error ?? {};
+  const apiError = new ApiError(res.status, error.code ?? `HTTP_${res.status}`, error.message);
+  if (res.status === 401 && token && unauthorizedHandler) unauthorizedHandler(apiError);
+  return apiError;
+}
+
+// Fetches a file (for example an export) with the same auth header and error shape as request.
+// The token travels only in the header, never in the URL.
+export async function download(path, { token, signal } = {}) {
+  const headers = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+
+  let res;
+  try {
+    res = await fetch(`${apiBaseUrl()}${path}`, { method: 'GET', headers, signal });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    throw new ApiError(0, 'NETWORK', 'Could not reach the server.');
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw apiErrorFrom(res, data, token);
+  }
+  const blob = await res.blob();
+  return { blob, filename: filenameFrom(res.headers.get('content-disposition')) };
+}
+
+// Reads filename="..." from Content-Disposition, keeping only safe characters.
+export function filenameFrom(disposition) {
+  const match = /filename="([^"]+)"/.exec(disposition ?? '');
+  const safe = (match?.[1] ?? '').replace(/[^A-Za-z0-9._-]/g, '');
+  return safe || 'download';
 }
 
 // Builds ?a=1&b=2, leaving out empty values.

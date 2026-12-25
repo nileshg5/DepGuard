@@ -719,6 +719,22 @@ No request is retried automatically.
 
 ---
 
+## Export
+
+### GET /api/projects/:projectId/scans/:scanId/export?format=md|csv
+
+Downloads one scan as a report: Markdown (`format=md`) or CSV (`format=csv`).
+
+- Needs a signed-in user who owns the project. Anyone else gets `404 NOT_FOUND`. A missing or unknown `format` gets `400 VALIDATION_ERROR`.
+- Contains the project name, scan date, status, risk score, severity counts, coverage, every finding with its triage status, and fix advice. AI explanations are never included.
+- A partial or failed scan starts with a warning and the list of packages that were not checked. In CSV every row repeats `scan_status` and `scan_warning`.
+- Cells that start with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` so spreadsheets do not run them as formulas. Markdown escapes external text.
+- Response headers: `Content-Type` is `text/markdown` or `text/csv` (UTF-8); `Content-Disposition: attachment; filename="depguard-<project>-<scanId>.md|csv"`.
+- The CSV has one table. `record_type` says whether a row is the `scan`, a `not_checked` package, a `finding`, or a `fix_advice` item. It uses CRLF line endings and no byte-order mark.
+- No rate limit beyond the auth check.
+
+Use the Bearer header; the token is never put in the URL.
+
 ## Health
 
 ### GET /api/health

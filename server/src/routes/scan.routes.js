@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import * as scanController from '../controllers/scan.controller.js';
 import * as fixController from '../controllers/fix.controller.js';
+import * as exportController from '../controllers/export.controller.js';
 import { createExplainHandler } from '../controllers/explain.controller.js';
 import { aiConfig } from '../config/ai.config.js';
 import { createRequireAuth } from '../middleware/auth.js';
@@ -17,6 +18,7 @@ import {
   scanParamsSchema,
 } from '../validators/scan.validators.js';
 import { paginationQuerySchema } from '../validators/common.validators.js';
+import { exportQuerySchema } from '../validators/export.validators.js';
 
 // POST /api/projects/:projectId/uploads/:uploadId/scans
 export function createScanUploadRouter({ jwtSecret, scanOptions, scanLimit }) {
@@ -69,6 +71,13 @@ export function createProjectScanRouter({ jwtSecret, groq, explainLimit }) {
     validate({ params: scanParamsSchema }),
     requireOwnedProject,
     fixController.getFixAdvice,
+  );
+
+  router.get(
+    '/:scanId/export',
+    validate({ params: scanParamsSchema, query: exportQuerySchema }),
+    requireOwnedProject,
+    exportController.exportScan,
   );
 
   // Per-user limit: counts cached answers too, so repeated clicks cannot spend the Groq quota.

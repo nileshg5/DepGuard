@@ -304,9 +304,20 @@ Server: 29 test files, 383 tests pass. Client: 16 test files, 116 tests pass. `n
 
 **Task**
 
+Export one scan as a Markdown or CSV report (backend and UI). Owner only, 404 for others. Includes project, scan date, status, risk score, severity counts, coverage, all findings with triage status and fix advice. No AI explanations. Partial or failed scans carry a clear warning and the not-checked list at the top. Prevent CSV formula injection and escape Markdown from external text. Safe filename. Download with the auth header; never a token in the URL.
+
 **Prompt used**
 
+The Phase 7 brief from the project chat, then the code0 plan workflow: plan submitted, approved, then built task by task (the user pressed Run all on the work item).
+
 **What the AI did**
+
+- Safe helpers: `server/src/services/export/safe.js` (CSV cells, Markdown text, http(s) links, filenames).
+- Report builder and renderers: `scan.export.js`, `render.markdown.js`, `render.csv.js`. The builder reads no AI data.
+- Endpoint: `GET /api/projects/:projectId/scans/:scanId/export?format=md|csv`, with a validator, controller and route.
+- Client: `downloadScanExport` and `download` in the API client, `lib/download.js` (`saveFile`), `ExportButtons` on the scan page.
+- Tests: `server/tests/export.safe.test.js`, `export.render.test.js`, `export.test.js`; `client/src/components/scan/exportButtons.test.jsx`, `client/src/lib/download.test.js`.
+- Docs: `docs/api.md` (Export section), `CLAUDE.md` (layout and Phase 7 progress).
 
 **What I verified**
 
@@ -314,7 +325,14 @@ Server: 29 test files, 383 tests pass. Client: 16 test files, 116 tests pass. `n
 
 **Bugs found**
 
+- CSV `scan_status` carried the display label ("Incomplete") instead of the raw status. Changed to the raw value so spreadsheet filters work.
+- Lint error: an unnecessary escape in the Markdown escape set. Fixed.
+- Markdown escaping over-escaped full stops in plain text. The escape set was narrowed.
+- `format:check` fails on the committed `README.md`, which this phase did not touch. Not fixed here.
+
 **Outcome**
+
+Built and tested locally. Not committed. Not verified in a browser, against Atlas, or against live OSV.dev and npm.
 
 ---
 

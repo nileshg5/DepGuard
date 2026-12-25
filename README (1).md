@@ -16,20 +16,21 @@ Modern JavaScript projects pull in hundreds of packages, most of them indirectly
 - **Triage:** open, fixed or ignored (a reason is required), kept across rescans.
 - **History and compare:** risk trend, and new / resolved / not checked findings between two scans.
 - **Fix advisor:** suggested version and `npm install` command.
+- **Report export:** download a scan as Markdown or CSV. Partial and failed scans carry a warning, and CSV cells are protected against formula injection.
 - **AI explainer (optional):** plain-English explanation of a finding through Groq, labelled as AI-generated.
 
 ## Screenshots
 
-| Projects | Upload |
-|---|---|
+| Projects                                      | Upload                                    |
+| --------------------------------------------- | ----------------------------------------- |
 | ![Projects](docs/screenshots/01-projects.png) | ![Upload](docs/screenshots/02-upload.png) |
 
-| Scan history | Scan result |
-|---|---|
+| Scan history                                          | Scan result                                         |
+| ----------------------------------------------------- | --------------------------------------------------- |
 | ![Scan history](docs/screenshots/03-scan-history.png) | ![Scan result](docs/screenshots/04-scan-result.png) |
 
-| Findings | Fix advice |
-|---|---|
+| Findings                                      | Fix advice                                        |
+| --------------------------------------------- | ------------------------------------------------- |
 | ![Findings](docs/screenshots/05-findings.png) | ![Fix advice](docs/screenshots/06-fix-advice.png) |
 
 **AI explanation**
@@ -38,14 +39,14 @@ Modern JavaScript projects pull in hundreds of packages, most of them indirectly
 
 ## Technologies
 
-| Layer | Used |
-|---|---|
-| Frontend | React 19, React Router 7, Vite, Tailwind CSS 4 |
-| Backend | Node.js, Express 5, Zod, Multer, semver |
-| Database | MongoDB (Atlas), Mongoose |
-| Security | bcrypt, JSON Web Tokens, Helmet, CORS, rate limiting |
-| Testing | Vitest, Supertest, mongodb-memory-server, React Testing Library |
-| External APIs | OSV.dev, npm registry and downloads, Groq (optional) |
+| Layer         | Used                                                            |
+| ------------- | --------------------------------------------------------------- |
+| Frontend      | React 19, React Router 7, Vite, Tailwind CSS 4                  |
+| Backend       | Node.js, Express 5, Zod, Multer, semver                         |
+| Database      | MongoDB (Atlas), Mongoose                                       |
+| Security      | bcrypt, JSON Web Tokens, Helmet, CORS, rate limiting            |
+| Testing       | Vitest, Supertest, mongodb-memory-server, React Testing Library |
+| External APIs | OSV.dev, npm registry and downloads, Groq (optional)            |
 
 ## Architecture
 
@@ -94,15 +95,15 @@ On macOS or Linux, use `cp` instead of `Copy-Item`.
 
 Edit `server/.env`:
 
-| Variable | Value |
-|---|---|
-| `PORT` | `5000` |
-| `CLIENT_URL` | `http://localhost:5173` |
-| `MONGODB_URI` | your connection string, with a database name such as `/depguard` |
-| `JWT_SECRET` | at least 32 random characters |
-| `JWT_EXPIRES_IN` | `1h` |
-| `GROQ_API_KEY` | optional, enables the AI explainer |
-| `GROQ_MODEL` | optional model override |
+| Variable         | Value                                                            |
+| ---------------- | ---------------------------------------------------------------- |
+| `PORT`           | `5000`                                                           |
+| `CLIENT_URL`     | `http://localhost:5173`                                          |
+| `MONGODB_URI`    | your connection string, with a database name such as `/depguard` |
+| `JWT_SECRET`     | at least 32 random characters                                    |
+| `JWT_EXPIRES_IN` | `1h`                                                             |
+| `GROQ_API_KEY`   | optional, enables the AI explainer                               |
+| `GROQ_MODEL`     | optional model override                                          |
 
 To generate a secret:
 
@@ -129,7 +130,7 @@ npm run lint
 npm run format:check
 ```
 
-At the end of development: 383 server tests and 116 client tests passed. External APIs are mocked, so tests use no network. The first server test run downloads a large MongoDB binary.
+At the end of development: 428 server tests and 126 client tests passed. External APIs are mocked, so tests use no network. The first server test run downloads a large MongoDB binary.
 
 Checked by hand against live services:
 
@@ -148,7 +149,7 @@ Checked by hand against live services:
 - The token is stored in `localStorage`, and sign-out does not revoke it on the server.
 - Rate limits are kept in memory and reset on restart.
 - AI answers can be wrong. The fix advisor is the source of truth.
-- No report export and no hosted demo.
+- No hosted demo.
 - An unknown URL redirects to the projects list, and triage history is not shown in the UI.
 
 ## AI development experience
@@ -159,10 +160,10 @@ What I learned: passing tests are not enough. All tests mocked the external APIs
 
 ### Tasks done with Code0
 
-| Task | How Code0 helped | What I verified | Outcome |
-|---|---|---|---|
-| **1. Auth and project APIs** | Built models, validation, JWT auth, owner-scoped CRUD and tests. It also flagged a database password in a committed example file. | Ran the git history checks and moved `main` off the affected local commit before pushing. | Secure API base. No password found in the pushed history. |
-| **2. Upload and parser** | Wrote lockfile and `package.json` parsers with prototype-pollution guards. | Uploaded real files with `curl.exe` and checked the counts. | Exact and approximate modes work. |
-| **3. Scan engine and a ranking bug** | Built the OSV and npm clients and the risk score, after reading the API docs. | A live scan showed a malicious package (`MAL-2025-181`) ranked last as "unknown". I confirmed it on osv.dev. | Fixed: malicious packages are critical with full weight. |
-| **4. Fix advisor and compare** | Built triage, history, comparison and upgrade advice. | A live run showed advice given from incomplete data, and unchecked findings listed as "new". | Both fixed: advice is withheld and findings are "not checked". |
-| **5. React UI** | Built the screens, states and component tests. | Used the app in the browser: upload, scan, findings, fix advice and AI explanation. | Complete workflow in the browser. |
+| Task                                 | How Code0 helped                                                                                                                  | What I verified                                                                                              | Outcome                                                        |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| **1. Auth and project APIs**         | Built models, validation, JWT auth, owner-scoped CRUD and tests. It also flagged a database password in a committed example file. | Ran the git history checks and moved `main` off the affected local commit before pushing.                    | Secure API base. No password found in the pushed history.      |
+| **2. Upload and parser**             | Wrote lockfile and `package.json` parsers with prototype-pollution guards.                                                        | Uploaded real files with `curl.exe` and checked the counts.                                                  | Exact and approximate modes work.                              |
+| **3. Scan engine and a ranking bug** | Built the OSV and npm clients and the risk score, after reading the API docs.                                                     | A live scan showed a malicious package (`MAL-2025-181`) ranked last as "unknown". I confirmed it on osv.dev. | Fixed: malicious packages are critical with full weight.       |
+| **4. Fix advisor and compare**       | Built triage, history, comparison and upgrade advice.                                                                             | A live run showed advice given from incomplete data, and unchecked findings listed as "new".                 | Both fixed: advice is withheld and findings are "not checked". |
+| **5. React UI**                      | Built the screens, states and component tests.                                                                                    | Used the app in the browser: upload, scan, findings, fix advice and AI explanation.                          | Complete workflow in the browser.                              |
